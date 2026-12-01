@@ -52,7 +52,17 @@ def graph_args(ffmpeg, out, name, graph):
     return [opt, name]
 
 
-def materialize(d, out, spans, *, clean=False):
+def materialize(d, out, spans, *, clean=False, copy_video=False):
+    ffmpeg = tool("ffmpeg")
+    cleanup = "highpass=f=80,lowpass=f=14000,afftdn=nr=12:nf=-35:tn=1,acompressor=threshold=-22dB:ratio=2.5:attack=5:release=150:makeup=1.4" if clean else "anull"
+    if copy_video:
+        seconds = spans[0][1] / FPS
+        run([ffmpeg, "-y", "-v", "error", "-nostdin", "-i", str(d/"source.mp4"),
+             "-map", "0:V:0", "-an", "-c:v", "copy", "video.mp4",
+             "-map", "0:a:0", "-vn", "-af",
+             f"{cleanup},atrim=end={seconds:.9f},asetpts=PTS-STARTPTS,apad=whole_dur={seconds:.9f}",
+             "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", "voice.wav"], cwd=out)
+        return
     # Trim the original voice at the exact same frames as the video.
     count = len(spans)
     filters = []
@@ -72,7 +82,6 @@ def materialize(d, out, spans, *, clean=False):
                     f"{voice}atrim=start={start:.9f}:end={end:.9f},asetpts=PTS-STARTPTS{fade},apad=whole_dur={(b-a)/FPS:.9f}[a{i}]"]
     filters.append("".join(f"[v{i}][a{i}]" for i in range(count)) + f"concat=n={count}:v=1:a=1[video][voice]")
     graph = ";\n".join(filters)
-    ffmpeg = tool("ffmpeg")
     # Keep the video element muted in HyperFrames and provide its synchronized
     # voice as a separate WAV track. This avoids relying on browser audio
     # autoplay while preserving the exact same cut points for both streams.
@@ -205,6 +214,15 @@ def composition(p, spans, frames):
             ends = offset+duration >= min(row["end"]-row["start"], asset["duration"] or duration)-1/FPS
             moves.extend(scene_motion(f"#c{track}", start, duration, offset,
                                       theme["transition"] if theme else "fade", ends=ends))
+            if asset["kind"] == "image" and duration >= .8:
+                # Give still illustrations a restrained Ken Burns move. It is
+                # rendered locally and leaves generated text untouched.
+                ease = min(.45, duration/4)
+                moves.append(
+                    f'tl.fromTo("#c{track}",{{scale:1.015}},'
+                    f'{{scale:1.055,duration:{max(.5, duration-ease):.6f},'
+                    f'ease:"sine.inOut",immediateRender:false}},{start:.6f});'
+                )
         track += 1
     speaker = p.get("presenter")
     if speaker:
@@ -290,7 +308,8 @@ def render(d, quality="looks"):
     # capture. Keep it outside the project so publishing the job can proceed.
     with tempfile.TemporaryDirectory(prefix="pbai-render-", ignore_cleanup_errors=True) as name:
         out = Path(name)
-        materialize(d, out, spans, clean=p.get("audioClean") is True)
+        whole = p["source"].get("wholeProxy") is True and spans == [(0, frame(p["source"]["duration"]), 0)]
+        materialize(d, out, spans, clean=p.get("audioClean") is True, copy_video=whole)
         files = set()
         assets = {a["id"]: a for a in p["assets"]}
         for row in p["brolls"]:

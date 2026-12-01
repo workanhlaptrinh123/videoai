@@ -178,8 +178,15 @@ def import_video(d, file, name):
          "-af", "apad", "-shortest", "-c:a", "aac", "-ar", "48000", "-movflags", "+faststart", str(d / "source.mp4")], timeout=1800)
     v, duration, _ = probe(d / "source.mp4")
     duration = round(duration, 3)
+    # The proxy is encoded at the editor's fixed clock.  When it covers the
+    # complete source timeline, the renderer can copy its video stream for a
+    # no-edit export instead of decoding and encoding it again.
+    whole_proxy = (v.get("codec_name") == "h264" and v.get("pix_fmt") == "yuv420p"
+                   and v.get("avg_frame_rate") == f"{FPS}/1" and v.get("start_pts") == 0
+                   and v.get("nb_frames") == str(round(duration * FPS)))
     p = {"schema": 1, "title": (Path(name).stem or "Video quay thô")[:160],
-         "source": {"file": "source.mp4", "duration": duration, "width": v["width"], "height": v["height"], "hasAudio": bool(audio)},
+         "source": {"file": "source.mp4", "duration": duration, "width": v["width"], "height": v["height"],
+                    "hasAudio": bool(audio), "wholeProxy": whole_proxy},
          "segments": [{"start": 0, "end": duration, "keep": True, "reason": ""}],
          "assets": [], "revision": 1, **{k: [] for k in LAYERS}}
     write_json(d / "project.json", p)

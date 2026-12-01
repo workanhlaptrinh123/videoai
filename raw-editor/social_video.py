@@ -105,6 +105,27 @@ def script_text(title, lines, beats, visual):
     return "\n".join(text) + "\n"
 
 
+def scene_plan(cues, beats, visual, duration):
+    """Describe the visual rhythm on the same clock as the generated voice."""
+    plan = []
+    for index, cue in cues:
+        role = "hook" if index == cues[0][0] else "point"
+        beat = beats.get(index)
+        if beat:
+            role = "takeaway" if beat.get("role") == "takeaway" else "point"
+        plan.append({
+            "line": index + 1,
+            "start": round(cue["start"], 3),
+            "end": round(min(duration, cue["end"]), 3),
+            "role": role,
+            "text": cue["text"],
+            "visual": "presenter",
+            "transition": visual["transition"],
+            "motion": visual["motion"],
+        })
+    return plan
+
+
 def plain(value):
     return " ".join("".join(ch for ch in unicodedata.normalize("NFD", value.casefold().replace("đ", "d"))
                              if not unicodedata.combining(ch)).split())
@@ -141,6 +162,7 @@ def apply(project, cues, *, headline="", beats=None, brief="", theme=None):
     project["style"] = STYLE
     project["socialSound"] = not calm and not opted_out(brief, "sfx|tieng hieu ung|hieu ung am thanh")
     duration = project["source"]["duration"]
+    project["scenePlan"] = scene_plan(cues, beats or {}, project["theme"], duration)
     kept = [row for row in project["segments"] if row["keep"]]
     start = max(kept[0]["start"], cues[0][1]["start"])
     intro_end = min(duration, round(start+cfg["hookSeconds"], 3))
@@ -188,7 +210,14 @@ def apply(project, cues, *, headline="", beats=None, brief="", theme=None):
             hold = cfg["takeawaySeconds" if takeaway else "highlightSeconds"]
             if takeaway:
                 hold = max(hold, min(4.2, cue_end-at+.8))
-            end = min(duration, round(at+hold, 3), chosen[i+1][0] if i+1 < len(chosen) else duration)
+            next_at = chosen[i+1][0] if i+1 < len(chosen) else duration
+            if takeaway:
+                end = min(duration, round(at+hold, 3), next_at)
+            else:
+                # A point should leave room for the next idea instead of
+                # staying on screen until the video ends.
+                natural_end = max(at+1.4, min(at+hold, cue_end+.45))
+                end = min(duration, round(natural_end, 3), next_at)
             card = takeaway and project["theme"]["closing"] == "card" and end-at >= 1.25 and not any(
                 row["start"] < end and row["end"] > at for row in project["brolls"])
             project["graphics"].append(dict(start=at, end=end, text=text,

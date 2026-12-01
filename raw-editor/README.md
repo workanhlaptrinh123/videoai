@@ -96,8 +96,9 @@ Có thể mở **Dùng ảnh hoặc kịch bản có sẵn** ngay trong Trợ l�
   Chức năng này tạo video người dẫn trước máy quay; chưa tạo động tác toàn thân.
 - Bộ khung `social-talking-head` áp dụng tự động: mở bằng một cụm chữ lớn,
   giữ một góc máy đủ lâu, đổi cận mượt ở đầu ý, bật chữ nhấn theo từ khóa và
-  chốt khi lời thoại có câu kết phù hợp. Phụ đề của video quay thô sáng theo
-  từng từ nhờ timestamp transcript.
+  chốt khi lời thoại có câu kết phù hợp. Kế hoạch cảnh được lưu thêm trong
+  `project.json` để editor hoặc agent bám cùng một đồng hồ lời thoại. Phụ đề
+  của video quay thô sáng theo từng từ nhờ timestamp transcript.
   Cảnh quay đính kèm mặc định xuất hiện trong ô minh họa để vẫn thấy người dẫn.
   Ghi `cảnh trám toàn màn hình` nếu muốn dùng cả khung ở đoạn đó; giọng và phụ đề vẫn chạy.
   Có thể ghi `nhịp nhẹ`, `không zoom`, `không chữ nhấn` hoặc `không tiếng hiệu ứng`.
@@ -142,6 +143,10 @@ Ví dụ, clip pha chế có thể dùng cam ấm và chữ bật nhẹ, còn cl
 có thể dùng font Georgia, nhấn vàng và chuyển cảnh mở màn. Chọn **Tải kịch bản
 dựng** trong dự án để lấy lời thoại và kế hoạch hình ảnh. Nút **Tải project.json**
 lưu cả kiểu dựng đã áp dụng để sửa tiếp. Cảnh trám gợi ý cần có clip anh gửi.
+Ảnh chân dung và giọng Piper đã tạo được cache cục bộ theo nội dung ở
+`%LOCALAPPDATA%\PhongBanAI\cache`, nên lần tạo lại cùng người dẫn hoặc cùng
+lời thoại không gọi lại bước đó. Xóa thư mục này để xóa cache; đặt
+`PBAI_DISABLE_CACHE=1` nếu cần chạy không dùng cache.
 
 Nhập chủ đề, thời lượng và điều người xem nên nhớ. Nếu là nội dung cho khách
 hàng, thêm các thông tin được phép công bố. Có thể gửi một clip minh họa đúng

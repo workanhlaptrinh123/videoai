@@ -16,10 +16,13 @@ import pipeline as edit
 from commands import plain
 from renderer import render
 import social_video
+import cache as local_cache
 
 ROOT = "https://codex.anhlaptrinh.vn/v1/"
 SCRIPT_MODEL = "cx/gpt-6-luna"
 IMAGE_MODEL = "cx/gpt-image-2"
+PORTRAIT_CACHE_VERSION = "portrait-v2"
+VOICE_CACHE_VERSION = "voice-v2"
 MAX_BRIEF = 700
 MAX_SCRIPT = 3500
 MAX_PHOTO = 8 * 1024**2
@@ -173,6 +176,11 @@ def prepare_storyboard(destination, key, brief, seconds):
 
 
 def portrait_image(key, description, path):
+    cached = local_cache.file(
+        "portrait", local_cache.key(PORTRAIT_CACHE_VERSION, IMAGE_MODEL, description), ".png"
+    )
+    if local_cache.copy_from(cached, path):
+        return
     prompt = ("Photorealistic fictional adult presenter portrait for animation, vertical 9:16. " + description +
               " One person, chest-up, mid shot, centered and facing camera at eye level. Both eyes visible, closed relaxed lips. "
               "Sharp and well-lit face, unobstructed. No text, logo, or watermark.")
@@ -180,6 +188,7 @@ def portrait_image(key, description, path):
                 "hình người dẫn", 32*1024**2)
     try:
         path.write_bytes(base64.b64decode(r["data"][0]["b64_json"], validate=True))
+        local_cache.copy_to(path, cached)
     except (KeyError, IndexError, TypeError, binascii.Error):
         raise ValueError("Codex không trả về ảnh người dẫn hợp lệ.") from None
 
@@ -242,9 +251,24 @@ def build(destination, config, clip, progress, *, storyboard=None):
                   "-frames:v", "1", "-update", "1", str(portrait_path)], timeout=45)
         progress("voice")
         edit.write_json(work/"lines.json", lines)
-        result = edit.run([sys.executable, str(edit.HERE/"generate_voice.py"), str(runtime), str(work), str(seconds or 0)],
-                          env=env, timeout=180)
-        timing = json.loads(result.strip().splitlines()[-1])
+        voice_identity = local_cache.key(VOICE_CACHE_VERSION, str(runtime), lines, seconds or 0)
+        voice_cached = local_cache.file("voice", voice_identity, ".wav")
+        timing_cached = local_cache.file("voice", voice_identity, ".json")
+        timing = local_cache.read_json(timing_cached)
+        if (isinstance(timing, dict) and isinstance(timing.get("cuts"), list)
+                and len(timing["cuts"]) == len(lines)
+                and all(isinstance(cut, list) and len(cut) == 2
+                        and all(isinstance(value, (int, float)) for value in cut)
+                        for cut in timing["cuts"])
+                and isinstance(timing.get("seconds"), (int, float))
+                and local_cache.copy_from(voice_cached, work/"voice.wav")):
+            pass
+        else:
+            result = edit.run([sys.executable, str(edit.HERE/"generate_voice.py"), str(runtime), str(work), str(seconds or 0)],
+                              env=env, timeout=180)
+            timing = json.loads(result.strip().splitlines()[-1])
+            local_cache.copy_to(work/"voice.wav", voice_cached)
+            local_cache.write_json(timing, timing_cached)
         cuts, seconds = timing["cuts"], timing["seconds"]
         progress("animate")
         raw = work/"animated.mp4"
