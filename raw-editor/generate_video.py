@@ -23,6 +23,7 @@ SCRIPT_MODEL = "cx/gpt-6-luna"
 IMAGE_MODEL = "cx/gpt-image-2"
 PORTRAIT_CACHE_VERSION = "portrait-v2"
 VOICE_CACHE_VERSION = "voice-v2"
+ANIMATED_CACHE_VERSION = "ditto-pytorch-v1"
 MAX_BRIEF = 700
 MAX_SCRIPT = 3500
 MAX_PHOTO = 8 * 1024**2
@@ -272,10 +273,36 @@ def build(destination, config, clip, progress, *, storyboard=None):
         cuts, seconds = timing["cuts"], timing["seconds"]
         progress("animate")
         raw = work/"animated.mp4"
-        edit.run([str(python), "inference.py", "--data_root", "checkpoints/ditto_pytorch", "--cfg_pkl",
-                  "checkpoints/ditto_cfg/v0.4_hubert_cfg_pytorch.pkl", "--audio_path", str(work/"voice.wav"),
-                  "--source_path", str(portrait_path), "--output_path", str(raw)], cwd=ditto, env=env, timeout=1200)
-        _, actual, audio = edit.probe(raw)
+        # Ditto is the slowest local stage. Reuse the exact same animation
+        # when the portrait and generated voice are unchanged. The model
+        # version/config are part of the key so an upgrade cannot reuse an
+        # incompatible MP4 silently.
+        cfg = ditto/"checkpoints/ditto_cfg/v0.4_hubert_cfg_pytorch.pkl"
+        animated_identity = local_cache.key(
+            ANIMATED_CACHE_VERSION,
+            str(runtime.resolve()),
+            local_cache.digest(cfg),
+            local_cache.digest(portrait_path),
+            local_cache.digest(work/"voice.wav"),
+        )
+        animated_cached = local_cache.file("animated", animated_identity, ".mp4")
+        cache_hit = local_cache.copy_from(animated_cached, raw)
+        if cache_hit:
+            try:
+                _, actual, audio = edit.probe(raw)
+                cache_hit = bool(audio and abs(actual-seconds) <= .18)
+            except (OSError, ValueError, TypeError):
+                cache_hit = False
+            if not cache_hit:
+                raw.unlink(missing_ok=True)
+                animated_cached.unlink(missing_ok=True)
+        if not cache_hit:
+            edit.run([str(python), "inference.py", "--data_root", "checkpoints/ditto_pytorch", "--cfg_pkl",
+                      "checkpoints/ditto_cfg/v0.4_hubert_cfg_pytorch.pkl", "--audio_path", str(work/"voice.wav"),
+                      "--source_path", str(portrait_path), "--output_path", str(raw)], cwd=ditto, env=env, timeout=1200)
+            _, actual, audio = edit.probe(raw)
+            if audio and abs(actual-seconds) <= .18:
+                local_cache.copy_to(raw, animated_cached)
         if not audio or abs(actual-seconds) > .18:
             raise ValueError("Không nhận được video người dẫn có tiếng đúng thời lượng.")
         progress("render")

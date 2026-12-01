@@ -15,6 +15,21 @@ import tempfile
 VERSION = "pbai-local-cache-v1"
 
 
+def digest(source, chunk_size=1024 * 1024):
+    """Return a stable content digest for a local file."""
+    h = sha256()
+    try:
+        with Path(source).open("rb") as handle:
+            while True:
+                chunk = handle.read(chunk_size)
+                if not chunk:
+                    break
+                h.update(chunk)
+    except OSError:
+        return ""
+    return h.hexdigest()
+
+
 def enabled():
     value = os.environ.get("PBAI_DISABLE_CACHE", "").strip().casefold()
     return value not in {"1", "true", "yes", "on"}

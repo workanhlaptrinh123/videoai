@@ -143,9 +143,10 @@ Ví dụ, clip pha chế có thể dùng cam ấm và chữ bật nhẹ, còn cl
 có thể dùng font Georgia, nhấn vàng và chuyển cảnh mở màn. Chọn **Tải kịch bản
 dựng** trong dự án để lấy lời thoại và kế hoạch hình ảnh. Nút **Tải project.json**
 lưu cả kiểu dựng đã áp dụng để sửa tiếp. Cảnh trám gợi ý cần có clip anh gửi.
-Ảnh chân dung và giọng Piper đã tạo được cache cục bộ theo nội dung ở
-`%LOCALAPPDATA%\PhongBanAI\cache`, nên lần tạo lại cùng người dẫn hoặc cùng
-lời thoại không gọi lại bước đó. Xóa thư mục này để xóa cache; đặt
+Ảnh chân dung, giọng Piper và video khẩu hình Ditto đã tạo được cache cục bộ
+theo nội dung ở `%LOCALAPPDATA%\PhongBanAI\cache`, nên lần tạo lại cùng người
+dẫn và cùng lời thoại không phải chạy lại bước Ditto mất vài phút. Xóa thư mục
+này để xóa cache; đặt
 `PBAI_DISABLE_CACHE=1` nếu cần chạy không dùng cache.
 
 Nhập chủ đề, thời lượng và điều người xem nên nhớ. Nếu là nội dung cho khách
