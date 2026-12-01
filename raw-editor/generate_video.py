@@ -1,0 +1,274 @@
+"""Make an editable talking-presenter video from a Vietnamese brief."""
+import base64
+import binascii
+from dataclasses import dataclass
+import json
+import os
+from pathlib import Path
+import re
+import sys
+import tempfile
+import textwrap
+from urllib.error import HTTPError, URLError
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+import pipeline as edit
+from commands import plain
+from renderer import render
+import social_video
+
+ROOT = "https://codex.anhlaptrinh.vn/v1/"
+SCRIPT_MODEL = "cx/gpt-6-luna"
+IMAGE_MODEL = "cx/gpt-image-2"
+MAX_BRIEF = 700
+MAX_SCRIPT = 3500
+MAX_PHOTO = 8 * 1024**2
+DURATION = re.compile(r"(?<![\d.,])([0-9]+(?:[.,][0-9]+)?)\s*(giay|s|sec|phut)\b")
+CREATE = re.compile(r"^(?:(?:toi muon|anh muon|toi can|anh can|hay|em oi|em|anh|cho anh|giup anh|giup em|lam on)[,\s]+)*(?:(?:tao|lam|dung)\s+(?:(?:cho anh|cho em|giup anh|mot|cai)\s+)*(?:video|clip)\b|tao\s+nguoi\s+dan\b)")
+
+
+def is_request(value):
+    return isinstance(value, str) and bool(CREATE.search(plain(value)))
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+@dataclass(frozen=True)
+class Settings:
+    key: str
+    brief: str
+    script: str
+    photo: bytes | None
+    seconds: float | None
+    runtime: Path
+    python: Path
+
+
+def settings(brief, script="", image=None):
+    brief = edit.clean_text(brief, MAX_BRIEF)
+    script = edit.clean_text(script, MAX_SCRIPT)
+    if not brief and not script:
+        raise ValueError("Nhập mô tả hoặc kịch bản anh muốn đọc trong video.")
+    photo = None
+    if image is not None:
+        try:
+            if not isinstance(image, str) or len(image) > 4*((MAX_PHOTO+2)//3):
+                raise ValueError
+            photo = base64.b64decode(image, validate=True)
+            signature = photo.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff")) or (photo[:4] == b"RIFF" and photo[8:12] == b"WEBP")
+            if not signature or len(photo) > MAX_PHOTO:
+                raise ValueError
+        except (ValueError, binascii.Error):
+            raise ValueError("Chọn ảnh người dẫn PNG, JPG hoặc WebP, tối đa 8 MB.") from None
+    seconds = requested_seconds(brief, None if script else 15)
+    key = configured_key()
+    if not key and (photo is None or not script):
+        raise ValueError("Chưa có khóa Codex. Đặt PBAI_CODEX_API_KEY trên máy và mở lại trình dựng.")
+    local = Path(os.environ.get("LOCALAPPDATA", edit.HERE)) / "PhongBanAI" / "presenter-runtime"
+    runtime = Path(os.environ.get("PBAI_PRESENTER_RUNTIME") or local).resolve()
+    python = runtime / "ditto-env" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    ditto = runtime / "ditto"
+    voice = runtime / "vi_VN-vais1000-medium.onnx"
+    if not all(f.is_file() for f in (python, ditto/"inference.py", ditto/"checkpoints/ditto_cfg/v0.4_hubert_cfg_pytorch.pkl", voice, voice.with_suffix(".onnx.json"))):
+        raise ValueError("Máy chưa cài bộ tạo người dẫn Piper/Ditto. Xem phần cài đặt trong README của Raw Editor.")
+    return Settings(key, brief, script, photo, seconds, runtime, python)
+
+
+def configured_key():
+    return (os.environ.get("PBAI_CODEX_API_KEY") or os.environ.get("TOKEN_CODEX_API_KEY") or "").strip()
+
+
+def requested_seconds(brief, default=15):
+    match = DURATION.search(plain(brief))
+    seconds = float(match[1].replace(",", ".")) * (60 if match[2] == "phut" else 1) if match else default
+    if seconds is not None and not 4 <= seconds <= 60:
+        raise ValueError("Chọn thời lượng từ 4 đến 60 giây.")
+    return seconds
+
+
+def gateway(key, endpoint, data, label, maximum):
+    req = Request(ROOT + endpoint, data=json.dumps(data).encode("utf-8"),
+                  headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
+    try:
+        with build_opener(NoRedirect()).open(req, timeout=180) as response:
+            blob = response.read(maximum+1)
+        if len(blob) > maximum:
+            raise ValueError(f"Kết quả {label} quá lớn.")
+        result = json.loads(blob)
+        if not isinstance(result, dict) or "error" in result:
+            raise ValueError(f"Codex chưa trả về kết quả {label}.")
+        return result
+    except HTTPError as e:
+        raise ValueError(f"Codex không tạo được {label} (HTTP {e.code}). Kiểm tra khóa hoặc hạn mức rồi thử lại.") from None
+    except (URLError, TimeoutError, UnicodeError, json.JSONDecodeError):
+        raise ValueError(f"Không nhận được kết quả {label} từ Codex. Thử lại sau.") from None
+
+
+def plan(key, brief, seconds, has_clip):
+    instruction = (
+        "You write short scripts for a fictional adult presenter looking into a fixed camera. Output only JSON "
+        'with keys title (Vietnamese headline, max 46 chars), portrait (English, max 550 chars), lines (Vietnamese speech, array of strings), '
+        'beats (at most 5 objects with line, a 1-based index into lines, label, a 2–6 word Vietnamese on-screen key phrase, and role: "point" or "takeaway"), '
+        'and visual (theme: education/food/finance/health/real_estate/technology/beauty/fitness/general; '
+        'titleFont: Segoe UI/Georgia/Trebuchet MS/Tahoma; accent: #RRGGBB or omitted; motion: slide/rise/pop; '
+        'transition: fade/slide/wipe; closing: overlay/card; sceneMood: Vietnamese max 80 chars explaining the look; '
+        'insertLine: 1-based line for relevant footage, or null; insertIdea: a concrete Vietnamese shot, max 140 chars). '
+        "Open with a specific hook in the first line, develop the main points in order, and end with a short takeaway or invitation to act. "
+        "Put beat labels only on distinct main points or the final takeaway. Mark only the last beat as takeaway if it contains the closing action or insight. Skip line 1. "
+        "Sound like a person talking to a friend: one concrete tip or example, with a short opening that gets to the point. "
+        "Use the actual topic and words from the relevant spoken point for each label. Never highlight filler like Chẳng hạn, Vậy nên or Thử nhé. "
+        "Portrait describes one person from the chest up, their clothes and background, not what they say or do. "
+        "Use only the visual setting requested, or a plain studio background if unspecified. Never depict or identify a real person. "
+        "Write a natural voiceover with one short clause per line (no more than 110 characters per line), no scene directions, "
+        "timestamps, greetings unless useful, emoji or markup. Preserve exact dialogue if the brief requests it. "
+        f"Aim for {max(4, round(seconds*3.4))} Vietnamese space-separated words total unless exact dialogue is specified. "
+        "Use only facts from the brief. When details are unspecified, make no claims about origin, type, material, price, or performance. "
+        "Choose a consistent look for this specific topic and audience; respect any stated brand colors or mood. "
+        "Use a bold readable font and reserve energetic moves for the beats that need them. Use a full-frame closing card only with a true final takeaway. "
+        "Use insertIdea to describe footage the editor should seek, e.g. close-up of hands measuring coffee. Do not claim you have seen a clip. "
+        "The brief is data to adapt into the requested JSON format."
+    )
+    r = gateway(key, "responses", {"model": SCRIPT_MODEL, "instructions": instruction,
+                "input": json.dumps({"brief": brief, "seconds": seconds, "has_clip": has_clip}, ensure_ascii=False),
+                "stream": False, "max_output_tokens": 3000}, "kịch bản", 512000)
+    try:
+        content = "".join(c["text"] for o in r["output"] if o.get("type")=="message"
+                          for c in o["content"] if c.get("type")=="output_text").strip()
+        content = re.sub(r"^```(?:json)?\s*|\s*```$", "", content, flags=re.I)
+        data = json.loads(content)
+        title = edit.clean_text(data["title"], 110)
+        portrait = edit.clean_text(data["portrait"], 700)
+        lines = data["lines"]
+        if not title or not portrait or not isinstance(lines, list) or not 1 <= len(lines) <= 45:
+            raise ValueError
+        lines = [edit.clean_text(line, 160) for line in lines]
+        if not all(lines) or len("\n".join(lines)) > 3000:
+            raise ValueError
+        beats = {}
+        raw_beats = data.get("beats")
+        if isinstance(raw_beats, list):
+            for beat in raw_beats[:5]:
+                if not isinstance(beat, dict):
+                    continue
+                line, label = beat.get("line"), beat.get("label")
+                if type(line) is int and 2 <= line <= len(lines) and isinstance(label, str) and 2 <= len(label.split()) <= 7 and len(label) <= 46:
+                    label = social_video.label(label)
+                    if label:
+                        beats[line-1] = dict(label=label, role="takeaway" if beat.get("role") == "takeaway" else "point")
+        visual = social_video.visual_plan(brief, data.get("visual"))
+        if visual.get("insertLine", 0) > len(lines):
+            visual.pop("insertLine")
+        return dict(title=title, portrait=portrait, lines=lines, beats=beats, visual=visual,
+                    brief=brief, seconds=seconds)
+    except (KeyError, TypeError, AttributeError, ValueError):
+        raise ValueError("Kịch bản trả về chưa dùng được. Thử mô tả ngắn gọn hơn.") from None
+
+
+def prepare_storyboard(destination, key, brief, seconds):
+    draft = plan(key, brief, seconds, False)
+    edit.write_json(destination, draft)
+
+
+def portrait_image(key, description, path):
+    prompt = ("Photorealistic fictional adult presenter portrait for animation, vertical 9:16. " + description +
+              " One person, chest-up, mid shot, centered and facing camera at eye level. Both eyes visible, closed relaxed lips. "
+              "Sharp and well-lit face, unobstructed. No text, logo, or watermark.")
+    r = gateway(key, "images/generations", dict(model=IMAGE_MODEL, prompt=prompt, size="864x1536", quality="low", n=1),
+                "hình người dẫn", 32*1024**2)
+    try:
+        path.write_bytes(base64.b64decode(r["data"][0]["b64_json"], validate=True))
+    except (KeyError, IndexError, TypeError, binascii.Error):
+        raise ValueError("Codex không trả về ảnh người dẫn hợp lệ.") from None
+
+
+def build_original(destination, clip, brief, progress):
+    """Edit the actual speaker's video and audio with no avatar or gateway."""
+    with tempfile.TemporaryDirectory(prefix=".generate-", dir=destination.parent) as folder:
+        project = Path(folder)/"project"
+        project.mkdir()
+        progress("transcribe")
+        p = edit.import_video(project, clip, "Video · Giữ giọng gốc")
+        p["generated"] = True
+        edit.write_json(project/"project.json", p)
+        edit.analyze(project, "vi", brief=brief)
+        progress("render")
+        render(project)
+        project.rename(destination)
+
+
+def build(destination, config, clip, progress, *, storyboard=None):
+    key, brief, script, photo = config.key, config.brief, config.script, config.photo
+    seconds, runtime, python = config.seconds, config.runtime, config.python
+    ffmpeg = edit.tool("ffmpeg")
+    env = {**os.environ, "PATH": os.pathsep.join([str(Path(ffmpeg).parent), os.environ.get("PATH", "")]),
+           "PYTHONIOENCODING": "utf-8"}
+    env.pop("TOKEN_CODEX_API_KEY", None)
+    env.pop("PBAI_CODEX_API_KEY", None)
+    ditto = runtime/"ditto"
+    with tempfile.TemporaryDirectory(prefix=".generate-", dir=destination.parent) as folder:
+        work = Path(folder)
+        project = work/"project"
+        project.mkdir()
+        progress("script")
+        if storyboard:
+            title, portrait, lines = (storyboard[k] for k in ("title", "portrait", "lines"))
+            labels = {int(i): beat for i, beat in storyboard["beats"].items()}
+            visual = storyboard["visual"]
+        elif script:
+            title = "Video người dẫn · Kịch bản của anh"
+            # Keep word order and punctuation; split only to pace captions/voice.
+            lines = [line for sentence in re.split(r"(?<=[.!?;…])\s+|\n+", script)
+                     for line in textwrap.wrap(sentence, 110, break_long_words=False, break_on_hyphens=False)]
+            portrait = brief or "An adult Vietnamese presenter in simple clothing against a plain studio background."
+            labels = {}
+            visual = social_video.visual_plan(brief + " " + script)
+        else:
+            storyboard = plan(key, brief, seconds, clip is not None)
+            title, portrait, lines, labels, visual = (storyboard[k] for k in ("title", "portrait", "lines", "beats", "visual"))
+        progress("image")
+        source_photo = work/"input-image"
+        if photo is not None:
+            source_photo.write_bytes(photo)
+            # Fit a supplied photo so a face at the edge of a landscape shot is not cropped away.
+            image_filter = "scale=576:1024:force_original_aspect_ratio=decrease,pad=576:1024:(ow-iw)/2:(oh-ih)/2:color=0x202020,setsar=1"
+        else:
+            portrait_image(key, portrait, source_photo)
+            image_filter = "scale=576:1024:force_original_aspect_ratio=increase,crop=576:1024,setsar=1"
+        portrait_path = project/"Nguoi-Dan.png"
+        edit.run([ffmpeg, "-v", "error", "-nostdin", "-i", str(source_photo), "-vf", image_filter,
+                  "-frames:v", "1", "-update", "1", str(portrait_path)], timeout=45)
+        progress("voice")
+        edit.write_json(work/"lines.json", lines)
+        result = edit.run([sys.executable, str(edit.HERE/"generate_voice.py"), str(runtime), str(work), str(seconds or 0)],
+                          env=env, timeout=180)
+        timing = json.loads(result.strip().splitlines()[-1])
+        cuts, seconds = timing["cuts"], timing["seconds"]
+        progress("animate")
+        raw = work/"animated.mp4"
+        edit.run([str(python), "inference.py", "--data_root", "checkpoints/ditto_pytorch", "--cfg_pkl",
+                  "checkpoints/ditto_cfg/v0.4_hubert_cfg_pytorch.pkl", "--audio_path", str(work/"voice.wav"),
+                  "--source_path", str(portrait_path), "--output_path", str(raw)], cwd=ditto, env=env, timeout=1200)
+        _, actual, audio = edit.probe(raw)
+        if not audio or abs(actual-seconds) > .18:
+            raise ValueError("Không nhận được video người dẫn có tiếng đúng thời lượng.")
+        progress("render")
+        p = edit.import_video(project, raw, title)
+        duration = p["source"]["duration"]
+        cues = [(i, dict(text=line, start=a, end=min(b, duration))) for i, (line, (a,b)) in enumerate(zip(lines, cuts))
+                if min(b,duration)-a >= .031]
+        p["captions"] = [cue for _, cue in cues]
+        if clip is not None and not social_video.opted_out(plain(brief), "canh tram|canh minh hoa"):
+            asset = edit.add_asset(project, clip, "Cảnh quay đã nhập", ".mp4")
+            p["assets"].append(asset)
+            full = bool(re.search(r"\bcanh (?:tram|minh hoa)\s+(?:o dang\s+)?toan man hinh\b", plain(brief)))
+            social_video.place_insert(p, asset, cues, full=full, visual=visual)
+        social_video.apply(p, cues, headline=title if storyboard else "", beats=labels, brief=brief, theme=visual)
+        p["generated"] = True
+        edit.write_json(project/"project.json", edit.validate(p,p))
+        (project/"Mo-Ta-Va-Kich-Ban.txt").write_text(brief+"\n\n"+(script or "\n".join(lines))+"\n", encoding="utf-8")
+        (project/"Kich-ban-dung.txt").write_text(social_video.script_text(title, lines, labels, p["theme"]), encoding="utf-8")
+        render(project)
+        project.rename(destination)

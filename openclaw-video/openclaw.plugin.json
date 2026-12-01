@@ -1,0 +1,16 @@
+{
+  "id": "phongbanai-video",
+  "name": "PhongBanAI Video",
+  "description": "Tạo và lấy video người dẫn trong Telegram riêng của chủ bot.",
+  "commandAliases": [{"name": "taovideo", "kind": "runtime-slash"}],
+  "activation": {"onStartup": true},
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "accountId": {"type": "string", "minLength": 1},
+      "rawEditorDir": {"type": "string", "minLength": 1},
+      "editorPort": {"type": "integer", "minimum": 1024, "maximum": 65535}
+    }
+  }
+}

@@ -1,0 +1,13 @@
+# Dependencies for PhongBanAI-Production-Worker (C:\PhongBanAI\.venv).
+# On ModuleNotFoundError the worker runs: python -m pip install -r this file, then retries the step once.
+piper-tts>=1.8.0
+onnxruntime>=1.16.0
+pathvalidate>=3.0.0
+edge-tts>=7.3.1
+Pillow>=10.0.0
+requests>=2.32.0
+gspread>=6.0.0
+google-auth>=2.0.0
+google-auth-oauthlib>=1.0.0
+google-api-python-client>=2.0.0
+python-dotenv>=1.0.0

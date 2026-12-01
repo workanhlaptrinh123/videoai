@@ -1,0 +1,58 @@
+.social {
+  --social-ink:#111b24;
+  --social-accent:#d9ff72;
+  --social-paper:#fffef6;
+  --social-shadow:0 .6cqw 1.8cqw #04101556;
+  --social-bg:#101722;
+  --social-font:"Segoe UI";
+}
+.social .titles, .social .graphics { font-family:var(--social-font),"Segoe UI",Arial,sans-serif; }
+.social .captions { font-family:"Segoe UI",Arial,sans-serif; }
+.social .titles, .social.generated .titles {
+  top:7.5%; left:7%; right:9%; text-align:left;
+  font-size:7.5cqw; font-weight:900; line-height:1.06; color:var(--social-ink);
+}
+.social .titles span, .social.generated .titles span {
+  padding:.27em .42em .32em; background:var(--social-accent); border:0;
+  box-shadow:var(--social-shadow); border-radius:.16em;
+}
+.social .graphics, .social.generated .graphics {
+  top:auto; bottom:26%; left:7%; right:12%; text-align:left;
+  font-size:6.25cqw; font-weight:900; line-height:1.1; color:var(--social-ink);
+}
+.social .graphics span, .social.generated .graphics span {
+  padding:.3em .49em .35em; background:var(--social-paper); border:none;
+  box-shadow:var(--social-shadow); border-radius:.26em;
+}
+.social .graphics[data-mode="point"] span::before {
+  content:""; display:inline-block; width:.16em; height:.77em;
+  margin-right:.22em; border-radius:.12em; vertical-align:-.02em; background:var(--social-accent);
+}
+.social .graphics[data-mode="takeaway"], .social.generated .graphics[data-mode="takeaway"] {
+  text-align:center; font-size:7.25cqw;
+}
+.social .graphics[data-mode="takeaway"] span {
+  background:var(--social-accent);
+}
+.social .graphics[data-mode="card"], .social.generated .graphics[data-mode="card"] {
+  inset:0; display:grid; place-items:center; padding:15% 9% 22%;
+  background:var(--social-bg); text-align:center; font-size:9cqw; color:var(--social-accent);
+}
+.social .graphics[data-mode="card"] span {
+  background:none; box-shadow:none; text-wrap:balance;
+}
+.social .captions {
+  left:8%; right:13%; bottom:13%; font-size:4.9cqw; font-weight:800; color:#fff;
+}
+.social .captions span { background:#101722ee; padding:.23em .47em; }
+.social[data-caption="clean"] .captions span { background:#101722c9; border-radius:.12em; }
+.social .captions .cue-token {
+  display:inline; padding:0; background:transparent; color:#fff;
+}
+.frame.social .captions .cue-token { transition:color .09s linear; }
+.social .captions .cue-token.active { color:var(--social-accent); }
+.social .broll.inset {
+  position:absolute; inset:19% 8% auto auto; width:43%; height:23%;
+  border:.5cqw solid var(--social-paper); border-radius:2.2cqw;
+  box-shadow:var(--social-shadow); object-fit:cover; z-index:2;
+}

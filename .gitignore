@@ -1,0 +1,48 @@
+# Secrets and local credentials
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+*token*
+*credentials*
+*oauth*
+secrets/
+
+# Python/Node local environments and caches
+**/.venv/
+**/venv/
+**/__pycache__/
+**/*.py[cod]
+**/node_modules/
+**/.pytest_cache/
+**/.mypy_cache/
+**/*.log
+
+# Runtime data and generated projects
+raw-editor/models/
+raw-editor/jobs/
+raw-editor/storyboards/
+raw-editor/media/
+video-factory/workspaces/
+video-factory/output/
+video-factory/input/
+tools/production/jobs/
+tools/production/output/
+
+# Local media/build artifacts
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.wav
+*.mp3
+*.zip
+*.7z
+*.bak
+*.bak.*
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,23 @@
+{
+  "id": "social-talking-head",
+  "rhythm": {
+    "hookSeconds": 1.85,
+    "minBeatGap": 3.2,
+    "maxHighlights": 5,
+    "closeups": [1.07, 1.09],
+    "zoomGap": 6.0,
+    "highlightSeconds": 2.15,
+    "takeawaySeconds": 2.4
+  },
+  "calm": {
+    "hookSeconds": 2.2,
+    "minBeatGap": 3.6,
+    "maxHighlights": 3,
+    "closeups": [1.05, 1.06],
+    "zoomGap": 8.5,
+    "highlightSeconds": 2.7,
+    "takeawaySeconds": 3
+  },
+  "broll": {"maxSeconds": 3.2, "maxShare": 0.23},
+  "sound": {"maxHits": 2, "minGap": 4, "volume": 0.16}
+}

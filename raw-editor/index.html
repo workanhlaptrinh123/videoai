@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Dựng video quay thô · PhongBanAI</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/social-talking-head.css"><script src="/editor.js" defer></script></head>
+<body>
+<header class="site-header">
+<a class="brand" href="/" aria-label="PhongBanAI · Trang dựng video">PhongBanAI</a>
+<details id="savedProjects" class="saved-projects">
+<summary>Dự án đã lưu</summary>
+<div><select id="projects" aria-label="Dự án đã lưu"><option value="">Chọn dự án</option></select></div>
+</details>
+</header>
+<main>
+<input id="upload" type="file" accept="video/*,.mp4,.mkv,.mov,.m4v,.webm" hidden>
+<section id="home" aria-labelledby="homeTitle">
+<h1 id="homeTitle">3 bước là có video</h1>
+<p class="home-intro">Xem mẫu, thả video và để AI làm bản dựng đầu tiên.</p>
+<ol class="steps">
+<li class="step">
+<span class="step-number" aria-hidden="true">01</span>
+<h2>Chọn mẫu</h2>
+<p>Xem một ví dụ. Anh có thể bỏ qua bước này.</p>
+<button id="sample" type="button" disabled>Xem video mẫu</button>
+<span id="noSample" class="sample-note" hidden>Chưa có video mẫu trên máy.</span>
+</li>
+<li id="dropZone" class="step">
+<span class="step-number" aria-hidden="true">02</span>
+<h2>Thả video quay thô</h2>
+<p>Kéo video vào ô này hoặc chọn tệp từ máy.</p>
+<button id="chooseVideo" type="button" class="primary">Chọn video</button>
+</li>
+<li class="step">
+<span class="step-number" aria-hidden="true">03</span>
+<h2>Chỉnh tay và xuất</h2>
+<p>Xem lại các đoạn cắt và phụ đề, chỉnh nếu cần rồi xuất MP4.</p>
+</li>
+</ol>
+<section class="create-video" aria-labelledby="createHeading">
+<h2 id="createHeading">Tạo video từ mô tả</h2>
+<p class="help">Mô tả người dẫn và nội dung muốn nói, hoặc nhập kịch bản có sẵn.</p>
+<form id="generateForm">
+<div class="form-line">
+<input id="videoBrief" maxlength="700" aria-label="Mô tả video mới" placeholder="Ví dụ: Người dẫn nói lời chào trên nền xám, 10 giây">
+<button class="primary" type="submit">Tạo video</button>
+</div>
+<details class="generation-options">
+<summary>Thêm ảnh, video hoặc kịch bản</summary>
+<div class="generation-files">
+<label>Ảnh người dẫn <input id="videoPhoto" type="file" accept="image/png,image/jpeg,image/webp"></label>
+<label>Video thô làm cảnh minh họa <input id="videoReference" type="file" accept="video/*,.mp4,.mkv,.mov,.m4v,.webm"></label>
+</div>
+<label>Kịch bản đọc nguyên văn <textarea id="videoScript" rows="3" maxlength="3500" placeholder="Dán lời thoại anh muốn người dẫn đọc"></textarea></label>
+</details>
+</form>
+</section>
+</section>
+<p id="status" role="status" hidden></p>
+<section id="editor" hidden>
+<div class="toolbar">
+<h1 id="projectName" class="grow"></h1>
+<button id="newVideo" type="button">Video mới</button>
+<button id="save">Lưu</button>
+<button id="render" class="primary">Xuất MP4</button>
+<a id="output" class="button" download="video.mp4" hidden>Tải MP4</a>
+<a id="scriptOutput" class="button" download="Kich-ban-dung.txt" hidden>Tải kịch bản dựng</a>
+</div>
+<div class="layout">
+<aside>
+<div class="frame"><video id="source" playsinline preload="metadata"></video><img id="brollImage" alt="" hidden><video id="brollVideo" muted playsinline hidden></video><video id="presenterVideo" class="presenter" muted playsinline hidden></video><audio id="presenterVoice" preload="metadata"></audio><div class="overlay graphics" id="graphics"></div><div class="overlay titles" id="titles"></div><div class="overlay captions" id="captions"></div></div>
+<div id="timeline" aria-hidden="true"></div>
+<p class="legend"><span class="legend-keep">Giữ lại</span><span class="legend-cut">Cắt hoặc bỏ qua</span></p>
+<div class="transport"><button id="play">Phát</button><input id="seek" type="range" min="0" max="1" step=".01" value="0" aria-label="Vị trí video gốc"><output id="clock">0.00 s</output></div>
+<label><input id="skipCuts" type="checkbox" checked> Bỏ qua đoạn cắt khi xem</label>
+</aside>
+<div class="panel">
+<section class="edit-box" aria-labelledby="commandHeading">
+<div class="box-title"><h2 id="commandHeading">Trợ lý dựng</h2></div>
+<div id="chatLog" role="log" aria-label="Kết quả lệnh" hidden></div>
+<form id="chatForm">
+<div class="form-line"><input id="command" maxlength="700" aria-label="Lệnh dựng hoặc mô tả video mới" placeholder="Ví dụ: Tạo video 30 giây có người dẫn giới thiệu sản phẩm này"><button id="send" class="primary" type="submit">Gửi lệnh</button></div>
+<details id="chatGenerationOptions" class="generation-options">
+<summary>Dùng ảnh hoặc kịch bản có sẵn</summary>
+<div class="generation-files"><label>Ảnh người dẫn <input id="chatPhoto" type="file" accept="image/png,image/jpeg,image/webp"></label></div>
+<label>Kịch bản đọc nguyên văn <textarea id="chatScript" rows="3" maxlength="3500" placeholder="Dán lời thoại anh muốn người dẫn đọc"></textarea></label>
+</details>
+</form>
+</section>
+<nav id="tabs" aria-label="Thao tác chỉnh sửa"></nav>
+<details id="advanced" class="edit-box">
+<summary>Công cụ nâng cao</summary>
+<div class="tools details-tools">
+<label class="grow">Tên dự án <input id="title" maxlength="160"></label>
+<label>Ngôn ngữ <select id="language"><option value="vi">Tiếng Việt</option><option value="auto">Tự nhận</option><option value="en">Tiếng Anh</option></select></label>
+<button id="analyze" title="Tạo lại sẽ thay các chỉnh sửa trong bản dựng.">Tạo lại bản dựng</button>
+<button id="downloadProject">Tải project.json</button>
+</div>
+<div class="tools"><label class="button">Thêm cảnh trám <input id="asset" type="file" accept="image/*,video/*,.mkv,.mov" hidden></label><button id="place">Đặt cảnh trám ở vị trí hiện tại</button><button id="split">Tách đoạn tại vị trí hiện tại</button></div>
+<details id="speakerBox" class="edit-box">
+<summary>Ghép người nói lên video</summary>
+<p class="help">Chọn video người nói riêng. Có thể giữ tiếng của người nói và tách nền để ghép lên cảnh chính.</p>
+<div class="tools speaker-controls">
+<label class="button">Nhập video người nói<input id="speakerUpload" type="file" accept="video/*,.mkv,.mov" hidden></label>
+<select id="speakerAsset" aria-label="Video người nói"></select>
+<button id="speakerPlace" type="button">Đặt ở vị trí hiện tại</button>
+</div>
+<div class="tools speaker-controls">
+<label>Vị trí <select id="speakerPosition"><option value="bottom-right">Dưới bên phải</option><option value="bottom-left">Dưới bên trái</option><option value="top-right">Trên bên phải</option><option value="top-left">Trên bên trái</option><option value="center">Giữa</option></select></label>
+<label>Từ (s) <input id="speakerStart" type="number" min="0" step=".01" aria-label="Mốc bắt đầu người nói"></label>
+<label>Đến (s) <input id="speakerEnd" type="number" min="0" step=".01" aria-label="Mốc kết thúc người nói"></label>
+<label><input id="speakerAudio" type="checkbox"> Dùng tiếng người nói</label>
+<label><input id="speakerAlpha" type="checkbox"> Nền trong suốt</label>
+<button id="speakerMatte" type="button">Tách nền</button><button id="speakerRemove" type="button">Bỏ lớp</button>
+</div>
+</details>
+<details id="avatarBox" class="edit-box">
+<summary>Tạo người dẫn từ ảnh</summary>
+<p class="help">HeyGen Avatar 6 dùng ảnh và giọng đọc của anh để tạo khẩu hình và cử chỉ. Video tạo xong được ghép vào bản dựng này.</p>
+<form id="avatarForm">
+<div class="tools avatar-fields">
+<label>Ảnh người dẫn <input id="avatarImage" type="file" accept="image/png,image/jpeg" required></label>
+<label>Giọng đọc WAV/MP3 <input id="avatarAudio" type="file" accept=".wav,.mp3,audio/wav,audio/mpeg" required></label>
+<label>Phong cách <select id="avatarIndustry">
+<option value="product">Giới thiệu sản phẩm</option><option value="property">Bất động sản</option>
+<option value="food">Ẩm thực</option><option value="service">Dịch vụ</option><option value="tech">Công nghệ / đào tạo</option>
+</select></label>
+</div>
+<label class="avatar-motion">Cử chỉ riêng (tùy chọn) <input id="avatarMotion" maxlength="600" placeholder="Ví dụ: Mỉm cười, mở lòng bàn tay khi giới thiệu"></label>
+<label class="avatar-consent"><input id="avatarConsent" type="checkbox" required> Tôi được phép dùng ảnh và đồng ý gửi ảnh, giọng đọc sang HeyGen. Tạo video có thể dùng API credit.</label>
+<button id="avatarCreate" type="submit" class="primary">Tạo và ghép người dẫn</button>
+</form>
+</details>
+<nav id="advancedTabs" aria-label="Các lớp chỉnh sửa nâng cao"></nav>
+</details>
+<div id="content"></div>
+</div>
+</div>
+</section>
+</main>
+</body></html>
