@@ -1,0 +1,64 @@
+name: Phát hành theo ngày
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Tạo tag và Release theo ngày Việt Nam
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout toàn bộ lịch sử và tag
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Tạo phiên bản ngày
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --tags --force
+
+          # Dùng giờ Việt Nam để tên bản phát hành đúng ngày người dùng đẩy code.
+          base="v$(TZ=Asia/Ho_Chi_Minh date +'%Y.%m.%d')"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # Hai commit có thể được đẩy gần như cùng lúc. Nếu tag vừa được
+          # workflow khác lấy, tải tag mới và thử hậu tố tiếp theo.
+          published=false
+          for attempt in 1 2 3 4 5; do
+            git fetch --tags --force
+            tag="$base"
+            suffix=0
+            while git show-ref --tags --verify --quiet "refs/tags/$tag"; do
+              suffix=$((suffix + 1))
+              tag="$base.$suffix"
+            done
+            git tag -a "$tag" "$GITHUB_SHA" -m "Release $tag"
+            if git push origin "refs/tags/$tag"; then
+              published=true
+              break
+            fi
+            git tag -d "$tag" || true
+            sleep "$attempt"
+          done
+          if [ "$published" != true ]; then
+            echo "Không thể tạo tag sau 5 lần thử." >&2
+            exit 1
+          fi
+
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "$tag" \
+              --generate-notes
+          fi
