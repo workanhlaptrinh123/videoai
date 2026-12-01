@@ -242,7 +242,7 @@ class Handler(BaseHTTPRequestHandler):
         if not write and path == "api/health":
             return self.json({"service": "phongbanai-raw-editor", "generation": True, "editFlow": True, "socialTemplate": True, "storyboards": True})
         if write and path == "api/storyboards":
-            return self.json(queue_storyboard(self.read_json(8192).get("brief", "")), 202)
+            return self.json(queue_storyboard(self.read_json(32*1024).get("brief", "")), 202)
         if not write and path.startswith("api/storyboards/"):
             d = storyboard_path(path.removeprefix("api/storyboards/"))
             if d.is_file():

@@ -4,6 +4,7 @@ import { access, mkdir, open, readFile, readdir, realpath, rename, rm, stat, wri
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { MAX_BRIEF, MAX_SCRIPT, plain, splitGenerationRequest, startsWithScript } from "./generation-request.mjs";
 
 const MIB = 1024 ** 2;
 const FILE_LIMIT = 49 * MIB;
@@ -12,7 +13,6 @@ const DELIVERY_TTL = 2 * 60 * 60 * 1000;
 const ID = /^[0-9a-f]{32}$/;
 const PENDING = /^([0-9a-f]{64})\.([0-9a-f]{32})(\.storyboard)?\.pending$/;
 const tgId = v => /^(?:telegram:)?(?:user:|direct:)?([1-9]\d*)$/.exec(String(v ?? "").trim())?.[1];
-const plain = v => v.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase().trim().replace(/\s+/g, " ");
 const CREATE = /^(?:(?:toi muon|anh muon|minh muon|toi can|anh can|hay|em oi|bot oi|em|lam on|cho anh|cho toi|cho minh|giup anh|giup toi)[,\s]+)*(?:tao|lam|dung|cho anh|cho toi|cho minh|giup anh|giup toi)\s+(?:(?:cho anh|cho toi|cho minh|giup anh|giup toi|lai|mot|cai|doan)[,\s]+)*(?:video|clip)\b/;
 const KEEP_ORIGINAL = /\b(?:giu (?:nguyen )?(?:giong|tieng)(?: noi)? goc|giu (?:nguyen )?nguoi (?:that|dan) trong clip)\b/;
 const NO_PRESENTER = /\b(?:chi (?:can|dung) chu|chi (?:anh|hinh) minh hoa|khong (?:can |co |dung |them )?(?:nguoi dan|nguoi ao|avatar)|khong co nguoi)\b/;
@@ -40,8 +40,9 @@ const help = "Nhắn: Tạo video 15 giây có người dẫn chia sẻ một m�
   "Em tự gửi MP4 khi xong. Anh có thể hỏi “Video xong chưa?” hoặc nhắn “Gửi lại video”.";
 
 function explicitVideoRequest(content) {
-  const request = plain(content);
-  if (/^kich ban\s*:/.test(request)) return true;
+  if (startsWithScript(content)) return true;
+  const {brief} = splitGenerationRequest(content);
+  const request = plain(brief);
   if (NO_PRESENTER.test(request)) return false;
   const prefix = CREATE.exec(request);
   if (prefix) {
@@ -55,7 +56,7 @@ function explicitVideoRequest(content) {
   if (VIDEO_BRIEF.test(request) || PRESENTER_BRIEF.test(request)) return true;
   // Accept a topic followed by production directions; repeated mentions of
   // “video” or “cảnh” alone are not enough to turn a message into a render.
-  return request.length >= 60 && /[:\n]/.test(content) &&
+  return request.length >= 60 && /[:\n]/.test(brief) &&
     BRIEF_DETAILS.filter(pattern => pattern.test(request)).length >= 2;
 }
 
@@ -343,8 +344,8 @@ export default {
       if (active.has(k)) return {text: "Đang xử lý yêu cầu trước của anh. Anh thử lại sau ít giây."};
       active.add(k);
       try {
-        if (DRAFT.test(intent) && !/^kich ban\s*:/.test(intent)) {
-          if (args.length > 700) return {text: "Mô tả chủ đề tối đa 700 ký tự."};
+        if (DRAFT.test(intent) && !startsWithScript(args)) {
+          if (args.length > MAX_BRIEF) return {text: "Mô tả chủ đề tối đa 4.096 ký tự."};
           await ensureEditor();
           guard();
           const draft = await submit("/api/storyboards", {brief: args});
@@ -379,12 +380,10 @@ export default {
         const reuse = USE_DRAFT.test(intent);
         const storyboardId = reuse ? await latest(draftLocation) : null;
         if (reuse && !storyboardId) return {text: "Chưa có kịch bản để dựng. Anh nhắn, ví dụ: Viết kịch bản video 20 giây về cách tự học."};
-        const marker = /(?:^|[\s;])(?:kịch bản|kich ban)\s*:/iu.exec(args);
-        const brief = (marker ? args.slice(0, marker.index) : args).trim();
-        const script = marker ? args.slice(marker.index+marker[0].length).trim() : "";
-        if ((!brief && !script) || brief.length > 700 || script.length > 3500) {
-          return {text: "Nhập mô tả tối đa 700 ký tự hoặc kịch bản tối đa 3.500 ký tự."};
-        }
+        const {brief, script} = splitGenerationRequest(args);
+        if (!brief && !script) return {text: "Anh nhập chủ đề hoặc lời thoại muốn dùng nhé."};
+        if (brief.length > MAX_BRIEF) return {text: "Mô tả và chỉ dẫn dựng tối đa 4.096 ký tự."};
+        if (script.length > MAX_SCRIPT) return {text: "Lời thoại tối đa 3.500 ký tự. Anh rút ngắn lời thoại rồi gửi lại nhé."};
         await ensureEditor();
         if (storyboardId) {
           const draft = await get(`/api/storyboards/${storyboardId}`);

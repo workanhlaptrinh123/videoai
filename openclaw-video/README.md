@@ -24,10 +24,16 @@ chỉ chèn tư liệu phù hợp do anh gửi, không tải clip theo gợi ý.
 
 ```text
 Làm video 15 giây, người dẫn nói trên nền xám.
-Kịch bản: Xin chào mọi người. Rất vui được gặp các bạn hôm nay.
+Kịch bản đọc nguyên văn:
+“Xin chào mọi người. Rất vui được gặp các bạn hôm nay.”
+
+Dựng theo phong cách video mẫu:
+Chữ nhấn xanh ngọc, phụ đề rõ và chuyển cảnh nhẹ.
 ```
 
-Có thể chỉ gửi `Kịch bản: ...` nếu không cần tả khung cảnh.
+Có thể chỉ gửi `Kịch bản: ...` nếu không cần tả khung cảnh. Bot giữ phần
+lời đọc riêng với phần chỉ dẫn dựng. Mô tả và chỉ dẫn tối đa 4.096 ký tự,
+lời đọc tối đa 3.500 ký tự, trong giới hạn một tin nhắn Telegram.
 Có thể gửi ảnh với chú thích `Ảnh người dẫn` và clip với chú thích `Video thô`
 trước khi nhắn yêu cầu. Gửi mỗi tệp một tin nhắn. Ảnh và clip được dùng một lần
 trong 30 phút; nhắn `Bỏ tệp đính kèm` để bỏ tệp đang chờ. Clip minh họa xuất

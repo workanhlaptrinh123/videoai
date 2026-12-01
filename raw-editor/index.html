@@ -38,7 +38,7 @@
 <p class="help">Mô tả người dẫn và nội dung muốn nói, hoặc nhập kịch bản có sẵn.</p>
 <form id="generateForm">
 <div class="form-line">
-<input id="videoBrief" maxlength="700" aria-label="Mô tả video mới" placeholder="Ví dụ: Người dẫn nói lời chào trên nền xám, 10 giây">
+<input id="videoBrief" maxlength="4096" aria-label="Mô tả video mới" placeholder="Ví dụ: Người dẫn nói lời chào trên nền xám, 10 giây">
 <button class="primary" type="submit">Tạo video</button>
 </div>
 <details class="generation-options">
@@ -75,7 +75,7 @@
 <div class="box-title"><h2 id="commandHeading">Trợ lý dựng</h2></div>
 <div id="chatLog" role="log" aria-label="Kết quả lệnh" hidden></div>
 <form id="chatForm">
-<div class="form-line"><input id="command" maxlength="700" aria-label="Lệnh dựng hoặc mô tả video mới" placeholder="Ví dụ: Tạo video 30 giây có người dẫn giới thiệu sản phẩm này"><button id="send" class="primary" type="submit">Gửi lệnh</button></div>
+<div class="form-line"><input id="command" maxlength="4096" aria-label="Lệnh dựng hoặc mô tả video mới" placeholder="Ví dụ: Tạo video 30 giây có người dẫn giới thiệu sản phẩm này"><button id="send" class="primary" type="submit">Gửi lệnh</button></div>
 <details id="chatGenerationOptions" class="generation-options">
 <summary>Dùng ảnh hoặc kịch bản có sẵn</summary>
 <div class="generation-files"><label>Ảnh người dẫn <input id="chatPhoto" type="file" accept="image/png,image/jpeg,image/webp"></label></div>
