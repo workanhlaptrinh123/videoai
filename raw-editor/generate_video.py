@@ -14,6 +14,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 import pipeline as edit
 from commands import plain
+import generate_voice as speech
 from renderer import render
 import social_video
 import cache as local_cache
@@ -29,10 +30,42 @@ MAX_SCRIPT = 3500
 MAX_PHOTO = 8 * 1024**2
 DURATION = re.compile(r"(?<![\d.,])([0-9]+(?:[.,][0-9]+)?)\s*(giay|s|sec|phut)\b")
 CREATE = re.compile(r"^(?:(?:toi muon|anh muon|toi can|anh can|hay|em oi|em|anh|cho anh|giup anh|giup em|lam on)[,\s]+)*(?:(?:tao|lam|dung)\s+(?:(?:cho anh|cho em|giup anh|mot|cai)\s+)*(?:video|clip)\b|tao\s+nguoi\s+dan\b)")
+VOICE_GENDER = re.compile(r"\bgiong (?:(?:doc|noi|thuyet minh) )?(?:cua )?(nam|nu)\b")
+PRESENTER_GENDER = re.compile(r"\b(?:nguoi dan|mc|nguoi thuyet minh)(?: chuong trinh)? (?:la )?(?:mot )?(nam|nu|nguoi dan ong|nguoi phu nu)\b")
+GENDERS = {"nam": "male", "nu": "female", "nguoi dan ong": "male", "nguoi phu nu": "female"}
+ENGLISH_GENDER = re.compile(r"\b(man|male|woman|female)\b", re.I)
 
 
 def is_request(value):
     return isinstance(value, str) and bool(CREATE.search(plain(value)))
+
+
+def requested_genders(brief):
+    text = plain(brief)
+    voice = VOICE_GENDER.search(text)
+    presenter = PRESENTER_GENDER.search(text)
+    return (GENDERS[voice[1]] if voice else None, GENDERS[presenter[1]] if presenter else None)
+
+
+def described_gender(portrait):
+    first_phrase = re.split(r"[,.;]", portrait, maxsplit=1)[0][:100]
+    match = ENGLISH_GENDER.search(first_phrase)
+    if match:
+        return "male" if match[1].lower() in ("man", "male") else "female"
+    return None
+
+
+def presenter_direction(runtime, brief, portrait, *, has_photo):
+    voice, presenter = requested_genders(brief)
+    if has_photo:
+        return voice or presenter or "female", portrait
+    described = described_gender(portrait)
+    automatic = described if described == "male" and speech.model_ready(runtime, "male") else "female"
+    appearance = presenter or voice or automatic
+    if appearance != described:
+        person = "man" if appearance == "male" else "woman"
+        portrait = f"Show exactly one adult {person} as the presenter. {portrait}"
+    return voice or appearance, portrait
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -71,13 +104,13 @@ def settings(brief, script="", image=None):
     key = configured_key()
     if not key and (photo is None or not script):
         raise ValueError("Chưa có khóa Codex. Đặt PBAI_CODEX_API_KEY trên máy và mở lại trình dựng.")
-    local = Path(os.environ.get("LOCALAPPDATA", edit.HERE)) / "PhongBanAI" / "presenter-runtime"
-    runtime = Path(os.environ.get("PBAI_PRESENTER_RUNTIME") or local).resolve()
+    runtime = speech.presenter_runtime()
     python = runtime / "ditto-env" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     ditto = runtime / "ditto"
-    voice = runtime / "vi_VN-vais1000-medium.onnx"
-    if not all(f.is_file() for f in (python, ditto/"inference.py", ditto/"checkpoints/ditto_cfg/v0.4_hubert_cfg_pytorch.pkl", voice, voice.with_suffix(".onnx.json"))):
+    if not all(f.is_file() for f in (python, ditto/"inference.py", ditto/"checkpoints/ditto_cfg/v0.4_hubert_cfg_pytorch.pkl")):
         raise ValueError("Máy chưa cài bộ tạo người dẫn Piper/Ditto. Xem phần cài đặt trong README của Raw Editor.")
+    voice, presenter = requested_genders(brief)
+    speech.require_model(runtime, voice or presenter or "female")
     return Settings(key, brief, script, photo, seconds, runtime, python)
 
 
@@ -124,7 +157,7 @@ def plan(key, brief, seconds, has_clip):
         "Put beat labels only on distinct main points or the final takeaway. Mark only the last beat as takeaway if it contains the closing action or insight. Skip line 1. "
         "Sound like a person talking to a friend: one concrete tip or example, with a short opening that gets to the point. "
         "Use the actual topic and words from the relevant spoken point for each label. Never highlight filler like Chẳng hạn, Vậy nên or Thử nhé. "
-        "Portrait describes one person from the chest up, their clothes and background, not what they say or do. If the brief asks for a shop, describe the presenter seated inside that shop. "
+        "Portrait describes one person from the chest up, their clothes and background, not what they say or do. Start portrait with 'An adult man' or 'An adult woman'; follow any requested presenter gender. If the brief asks for a shop, describe the presenter seated inside that shop. "
         "Use only the visual setting requested, or a plain studio background if unspecified. Never depict or identify a real person. "
         "Write a natural voiceover with one short clause per line (no more than 110 characters per line), no scene directions, "
         "timestamps, greetings unless useful, emoji or markup. Preserve exact dialogue if the brief requests it. "
@@ -238,6 +271,8 @@ def build(destination, config, clip, progress, *, storyboard=None):
         else:
             storyboard = plan(key, brief, seconds, clip is not None)
             title, portrait, lines, labels, visual = (storyboard[k] for k in ("title", "portrait", "lines", "beats", "visual"))
+        gender, portrait = presenter_direction(runtime, brief, portrait, has_photo=photo is not None)
+        model = speech.require_model(runtime, gender)
         progress("image")
         source_photo = work/"input-image"
         if photo is not None:
@@ -252,7 +287,12 @@ def build(destination, config, clip, progress, *, storyboard=None):
                   "-frames:v", "1", "-update", "1", str(portrait_path)], timeout=45)
         progress("voice")
         edit.write_json(work/"lines.json", lines)
-        voice_identity = local_cache.key(VOICE_CACHE_VERSION, str(runtime), lines, seconds or 0)
+        # Keep compatible female clips in cache; the male voice has its own key.
+        voice_variant = ()
+        if gender == "male":
+            voice_variant = (speech.VOICES[gender], model.stat().st_mtime_ns,
+                             model.with_suffix(".onnx.json").stat().st_mtime_ns)
+        voice_identity = local_cache.key(VOICE_CACHE_VERSION, str(runtime), lines, seconds or 0, *voice_variant)
         voice_cached = local_cache.file("voice", voice_identity, ".wav")
         timing_cached = local_cache.file("voice", voice_identity, ".json")
         timing = local_cache.read_json(timing_cached)
@@ -265,7 +305,7 @@ def build(destination, config, clip, progress, *, storyboard=None):
                 and local_cache.copy_from(voice_cached, work/"voice.wav")):
             pass
         else:
-            result = edit.run([sys.executable, str(edit.HERE/"generate_voice.py"), str(runtime), str(work), str(seconds or 0)],
+            result = edit.run([sys.executable, str(edit.HERE/"generate_voice.py"), str(runtime), str(work), str(seconds or 0), gender],
                               env=env, timeout=180)
             timing = json.loads(result.strip().splitlines()[-1])
             local_cache.copy_to(work/"voice.wav", voice_cached)

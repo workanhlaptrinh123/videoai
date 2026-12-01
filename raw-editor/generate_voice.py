@@ -2,11 +2,41 @@
 import io
 import json
 import math
+import os
 from pathlib import Path
 import sys
 import wave
 
 import pipeline as edit
+
+
+MALE_MODEL = "vi_VN-csa-voice-piper-v3-medium.onnx"
+VOICES = {
+    "female": ("vi_VN-vais1000-medium.onnx", None, 1.0),
+    "male": (MALE_MODEL, 2, 1.2),  # Quang Huy, northern Vietnamese
+}
+
+
+def presenter_runtime():
+    local = Path(os.environ.get("LOCALAPPDATA", edit.HERE)) / "PhongBanAI" / "presenter-runtime"
+    return Path(os.environ.get("PBAI_PRESENTER_RUNTIME") or local).resolve()
+
+
+def model_path(runtime, gender):
+    return runtime / VOICES[gender][0]
+
+
+def model_ready(runtime, gender):
+    model = model_path(runtime, gender)
+    return model.is_file() and model.with_suffix(".onnx.json").is_file()
+
+
+def require_model(runtime, gender):
+    if not model_ready(runtime, gender):
+        if gender == "male":
+            raise ValueError("Máy chưa có giọng nam. Chạy python install_male_voice.py trong raw-editor rồi thử lại.")
+        raise ValueError("Máy chưa có giọng nữ Piper. Xem phần cài bộ tạo người dẫn trong README của Raw Editor.")
+    return model_path(runtime, gender)
 
 
 def pause_after(line):
@@ -29,11 +59,14 @@ def fit_timing(speech, requested):
     return speed, max(4.0, seconds)
 
 
-def synthesize(runtime, work, seconds):
+def synthesize(runtime, work, seconds, gender="female"):
+    model = require_model(runtime, gender)
     sys.path.insert(0, str(runtime/"voice-deps"))
     from piper import PiperVoice, SynthesisConfig
 
-    voice = PiperVoice.load(str(runtime/"vi_VN-vais1000-medium.onnx"))
+    _, speaker, length_scale = VOICES[gender]
+    voice = PiperVoice.load(str(model))
+    syn_config = SynthesisConfig(speaker_id=speaker, length_scale=length_scale)
     lines = json.loads((work/"lines.json").read_text(encoding="utf-8"))
     rate = voice.config.sample_rate
     spans = []
@@ -44,7 +77,7 @@ def synthesize(runtime, work, seconds):
             dest.writeframes(bytes(round(gap*rate)*2))
             buffer = io.BytesIO()
             with wave.open(buffer, "wb") as wav:
-                voice.synthesize_wav(line, wav, syn_config=SynthesisConfig(length_scale=1))
+                voice.synthesize_wav(line, wav, syn_config=syn_config)
             buffer.seek(0)
             with wave.open(buffer, "rb") as wav:
                 start = dest.tell()
@@ -60,6 +93,7 @@ def synthesize(runtime, work, seconds):
 
 if __name__ == "__main__":
     try:
-        print(json.dumps(synthesize(Path(sys.argv[1]), Path(sys.argv[2]), float(sys.argv[3]))))
+        print(json.dumps(synthesize(Path(sys.argv[1]), Path(sys.argv[2]), float(sys.argv[3]),
+                                    sys.argv[4] if len(sys.argv) > 4 else "female")))
     except (ImportError, OSError, ValueError) as e:
         raise SystemExit(str(e)) from None

@@ -94,6 +94,9 @@ Có thể mở **Dùng ảnh hoặc kịch bản có sẵn** ngay trong Trợ l�
   xử lý trên máy. Nếu đã có cả ảnh người dẫn và kịch bản, bước tạo không gọi API.
 - Piper đọc lời tiếng Việt và Ditto làm khẩu hình, chuyển động mặt và đầu trên máy.
   Chức năng này tạo video người dẫn trước máy quay; chưa tạo động tác toàn thân.
+  Ghi `người dẫn nam` hoặc `người dẫn nữ` để chọn hình và giọng tương ứng.
+  Nếu muốn chọn riêng giọng, ghi `giọng nam` hoặc `giọng nữ` trong mô tả.
+  Khi gửi ảnh của anh, ghi rõ giọng muốn dùng; trình dựng không đoán giọng từ ảnh.
 - Bộ khung `social-talking-head` áp dụng tự động: mở bằng một cụm chữ lớn,
   giữ một góc máy đủ lâu, đổi cận mượt ở đầu ý, bật chữ nhấn theo từ khóa và
   chốt khi lời thoại có câu kết phù hợp. Kế hoạch cảnh được lưu thêm trong
@@ -113,6 +116,10 @@ Có thể mở **Dùng ảnh hoặc kịch bản có sẵn** ngay trong Trợ l�
   `python -m pip install --target voice-deps piper-tts==1.8.0`), và cặp tệp
   `vi_VN-vais1000-medium.onnx` và `vi_VN-vais1000-medium.onnx.json` ở thư mục gốc runtime.
   Máy đang dùng đã có runtime; máy khác cần cài runtime và tự cấu hình khóa.
+  Để thêm giọng nam, chạy `python install_male_voice.py` trong `raw-editor` một lần.
+  Lệnh chỉ tải model [Piper của Cake by VPBank](https://huggingface.co/CakeByVPBank/piper-pgl-v4-vi_VN-version39_epoch39)
+  (giọng Quang Huy, nam miền Bắc; model phát hành theo MIT). Tạo giọng sau khi tải chạy
+  trên máy, không cần tài khoản hay khóa API riêng cho giọng đọc.
 
 ## Ghép người nói lên cảnh chính
 
