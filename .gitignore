@@ -32,6 +32,10 @@ video-factory/output/
 video-factory/input/
 tools/production/jobs/
 tools/production/output/
+.inspect-*/
+_analysis_preview/
+assets/quan-ao-tre-em/
+video-factory/AGENTS.md
 
 # Local media/build artifacts
 *.mp4

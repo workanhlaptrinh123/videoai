@@ -17,8 +17,8 @@ raw-editor/       máy chủ editor, renderer, pipeline transcript và avatar
 openclaw-video/   plugin OpenClaw cho Telegram
 video-factory/    các script HyperFrames/FFmpeg cho pipeline sản xuất
 tools/            công cụ workflow, sheet và theo dõi job
-uploaders/        tài liệu và dependency cho tích hợp Facebook/YouTube
-setup/            công cụ di chuyển của gói OpenClaw cũ
+uploaders/        uploader Facebook/YouTube tùy chọn
+setup/            script cài dependency trên Windows
 ```
 
 ## Chạy Raw Editor
@@ -34,13 +34,10 @@ Sau đó từ thư mục gốc chạy `Mo-Dung-Video-Tho.bat`. Editor mở tại
 `http://127.0.0.1:8183/`. Xem [raw-editor/README.md](raw-editor/README.md) để
 biết cách nhập video, dùng lệnh tiếng Việt, tạo người dẫn và render.
 
-Các script production và di chuyển gói OpenClaw cũ cần cấu hình bổ sung.
-Xem [setup/README.md](setup/README.md) nếu anh đang chuyển một hệ thống cũ.
-
 ## Kết nối Telegram/OpenClaw
 
 Xem [openclaw-video/README.md](openclaw-video/README.md). Plugin cần OpenClaw
-2026.11.4+, một tài khoản Telegram và Raw Editor đã cài. Cấu hình đường dẫn
+2026.11.4+, một tài khoản Telegram và Raw Editor đang chạy. Cấu hình đường dẫn
 tuyệt đối tới `raw-editor` và `accountId` trong `plugins.entries`.
 
 Ví dụ tin nhắn:
@@ -57,10 +54,9 @@ video riêng như HeyGen.
 ## Khóa và dữ liệu riêng
 
 Repo này không chứa khóa API, token Telegram, ảnh/video khách hàng, model,
-virtualenv, job render hay MP4 mẫu. Đặt `PBAI_CODEX_API_KEY` trong môi trường
-của tiến trình editor nếu muốn tạo lời thoại hoặc ảnh người dẫn từ mô tả.
-Nếu dùng tính năng HeyGen tùy chọn, chép `raw-editor/.env.example` sang
-`raw-editor/.env` rồi điền khóa của anh trên máy.
+virtualenv, job render hay MP4 mẫu. Tạo `raw-editor/.env` từ
+`raw-editor/.env.example` trên máy chạy và đặt khóa qua biến môi trường; không
+commit file `.env`.
 
 Các bước tạo ảnh/lời thoại dùng khóa Codex đã cấu hình cục bộ. Piper, Ditto,
 FFmpeg và transcript được xử lý trên máy; không tự tải video khách hàng lên
