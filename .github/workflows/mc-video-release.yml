@@ -1,0 +1,68 @@
+name: MC Video Runtime Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "MC Video version, for example 0.1.0"
+        required: true
+        type: string
+  push:
+    tags:
+      - "mc-video-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Resolve version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            version="${GITHUB_REF_NAME#mc-video-v}"
+          else
+            version="${{ inputs.version }}"
+          fi
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Build source archive
+        run: python tools/package_mc_video.py --version "${{ steps.version.outputs.version }}" --output "mc-video-${{ steps.version.outputs.version }}.zip"
+
+      - name: Create checksum
+        shell: bash
+        run: sha256sum "mc-video-${{ steps.version.outputs.version }}.zip" > "mc-video-${{ steps.version.outputs.version }}.zip.sha256"
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mc-video-${{ steps.version.outputs.version }}
+          path: |
+            mc-video-${{ steps.version.outputs.version }}.zip
+            mc-video-${{ steps.version.outputs.version }}.zip.sha256
+
+      - name: Publish GitHub release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --title "MC Video ${{ steps.version.outputs.version }}" \
+            --generate-notes \
+            "mc-video-${{ steps.version.outputs.version }}.zip" \
+            "mc-video-${{ steps.version.outputs.version }}.zip.sha256"

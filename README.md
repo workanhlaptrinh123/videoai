@@ -21,6 +21,18 @@ uploaders/        uploader Facebook/YouTube tùy chọn
 setup/            script cài dependency trên Windows
 ```
 
+## Đóng gói MC Video
+
+MC Video được phát hành độc lập để EmTroLy ghim theo phiên bản và checksum.
+Tạo source archive bằng lệnh sau:
+
+```powershell
+python .\tools\package_mc_video.py --version 0.1.0 --output .\mc-video-0.1.0.zip
+```
+
+Workflow `MC Video Runtime Release` phát hành các tag dạng `mc-video-v*`.
+Resource local, job render và credential không được đưa vào archive.
+
 ## Chạy Raw Editor
 
 Yêu cầu Python 3.12, Node.js 22+ và FFmpeg/ffprobe trong `PATH`. Từ thư mục
