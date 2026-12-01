@@ -115,7 +115,7 @@ def plan(key, brief, seconds, has_clip):
         "You write short scripts for a fictional adult presenter looking into a fixed camera. Output only JSON "
         'with keys title (Vietnamese headline, max 46 chars), portrait (English, max 550 chars), lines (Vietnamese speech, array of strings), '
         'beats (at most 5 objects with line, a 1-based index into lines, label, a 2–6 word Vietnamese on-screen key phrase, and role: "point" or "takeaway"), '
-        'and visual (theme: education/food/finance/health/real_estate/technology/beauty/fitness/general; '
+        'and visual (theme: education/food/finance/health/real_estate/technology/beauty/fitness/shop/general; '
         'titleFont: Segoe UI/Georgia/Trebuchet MS/Tahoma; accent: #RRGGBB or omitted; motion: slide/rise/pop; '
         'transition: fade/slide/wipe; closing: overlay/card; sceneMood: Vietnamese max 80 chars explaining the look; '
         'insertLine: 1-based line for relevant footage, or null; insertIdea: a concrete Vietnamese shot, max 140 chars). '
@@ -123,7 +123,7 @@ def plan(key, brief, seconds, has_clip):
         "Put beat labels only on distinct main points or the final takeaway. Mark only the last beat as takeaway if it contains the closing action or insight. Skip line 1. "
         "Sound like a person talking to a friend: one concrete tip or example, with a short opening that gets to the point. "
         "Use the actual topic and words from the relevant spoken point for each label. Never highlight filler like Chẳng hạn, Vậy nên or Thử nhé. "
-        "Portrait describes one person from the chest up, their clothes and background, not what they say or do. "
+        "Portrait describes one person from the chest up, their clothes and background, not what they say or do. If the brief asks for a shop, describe the presenter seated inside that shop. "
         "Use only the visual setting requested, or a plain studio background if unspecified. Never depict or identify a real person. "
         "Write a natural voiceover with one short clause per line (no more than 110 characters per line), no scene directions, "
         "timestamps, greetings unless useful, emoji or markup. Preserve exact dialogue if the brief requests it. "
@@ -181,7 +181,7 @@ def portrait_image(key, description, path):
     )
     if local_cache.copy_from(cached, path):
         return
-    prompt = ("Photorealistic fictional adult presenter portrait for animation, vertical 9:16. " + description +
+    prompt = ("Photorealistic fictional adult presenter portrait for animation, vertical 9:16. Follow the requested setting; when it asks for a shop, seat the presenter inside a children's clothing shop with softly visible racks behind them. " + description +
               " One person, chest-up, mid shot, centered and facing camera at eye level. Both eyes visible, closed relaxed lips. "
               "Sharp and well-lit face, unobstructed. No text, logo, or watermark.")
     r = gateway(key, "images/generations", dict(model=IMAGE_MODEL, prompt=prompt, size="864x1536", quality="low", n=1),

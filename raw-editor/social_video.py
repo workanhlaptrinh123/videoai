@@ -25,6 +25,10 @@ THEMES = {
     "general": {"label": "Chung", "accent": "#D9FF72", "paper": "#FFFEF6", "ink": "#111B24", "bg": "#101722", "titleFont": "Segoe UI", "motion": "slide", "transition": "fade", "caption": "pill"},
 }
 
+# A clean commerce layout is deliberately a first-class theme.  It keeps the
+# presenter readable while leaving room for product cards and data visuals.
+THEMES["shop"] = {"label": "Shop tre em", "accent": "#2E8BFF", "paper": "#FFFFFF", "ink": "#111111", "bg": "#FFFFFF", "titleFont": "Segoe UI", "motion": "slide", "transition": "fade", "caption": "clean"}
+
 THEME_KEYWORDS = {
     "real_estate": r"\b(?:bat dong san|nha dat|can ho|dat nen|mua nha)\b",
     "beauty": r"\b(?:lam dep|my pham|duong da|cham soc da|trang diem)\b",
@@ -34,6 +38,7 @@ THEME_KEYWORDS = {
     "health": r"\b(?:suc khoe|dinh duong|tap luyen|bac si|giac ngu|stress)\b",
     "technology": r"\b(?:cong nghe|tri tue nhan tao|phan mem|app|ung dung|thiet bi|so hoa)\b",
     "education": r"\b(?:tu hoc|hoc tap|giao duc|truong hoc|ky nang|bai hoc)\b",
+    "shop": r"\b(?:shop|shopee|do tre em|quan ao tre em|thoi trang tre em|cua hang thoi trang)\b",
 }
 
 
@@ -47,13 +52,89 @@ def direction_label(value, limit):
     return " ".join(value.split())[:limit] if isinstance(value, str) else ""
 
 
+VISUAL_OBJECT_KINDS = {"highlight-strip", "bar-chart", "bar-chart-3d", "video-card", "rating", "price-counter", "cta-button"}
+
+
+def requested_visual_objects(brief, visual=None):
+    """Turn explicit visual nouns into typed objects, rather than captions.
+
+    The renderer receives these objects as shapes/cards.  Numbers are only
+    shown when the brief supplies one; otherwise the card stays illustrative
+    so the model cannot invent a product claim.
+    """
+    raw = visual if isinstance(visual, dict) else {}
+    text = plain(brief)
+    found = []
+
+    def add(at, kind, *, title="", text_value="", value=None, line=None):
+        found.append((at, {"kind": kind, "title": title[:80], "text": text_value[:120],
+                           "value": value, **({"line": line} if type(line) is int else {})}))
+
+    explicit = raw.get("objects")
+    if isinstance(explicit, list):
+        for item in explicit[:8]:
+            if not isinstance(item, dict):
+                continue
+            kind = item.get("kind", item.get("type"))
+            if kind not in VISUAL_OBJECT_KINDS:
+                continue
+            value = item.get("value")
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                value = max(0, min(1000000000, value))
+            elif not isinstance(value, str):
+                value = None
+            add(-1, kind, title=direction_label(item.get("title"), 80),
+                text_value=direction_label(item.get("text"), 120), value=value,
+                line=item.get("line"))
+
+    chart3d = re.search(r"\b(?:bieu do[^.]{0,36}\b3d|blender|3d)\b", text)
+    chart = re.search(r"\b(?:bieu do|cot moc|cot tang|cot phat trien|tang truong)\b", text)
+    if chart3d:
+        add(chart3d.start(), "bar-chart-3d", title="Tăng trưởng")
+    elif chart:
+        add(chart.start(), "bar-chart", title="Tăng trưởng")
+
+    highlight = re.search(r"\b(?:nhan to xanh|to xanh|lau ngang|highlight)\b", text)
+    if highlight:
+        add(highlight.start(), "highlight-strip", title="Điểm nổi bật")
+
+    card = re.search(r"\b(?:the video|o vuong diem anh|diem anh|pixel)\b", text)
+    if card:
+        add(card.start(), "video-card", title="Video sản phẩm")
+
+    rating = re.search(r"\b(?:danh gia(?:\s+sao)?|sao dem so|rating|star)\b", text)
+    if rating:
+        number = re.search(r"(?<!\d)([0-5](?:[.,]\d)?)\s*(?:sao|/\s*5)", text[rating.start():])
+        value = float(number[1].replace(",", ".")) if number else None
+        add(rating.start(), "rating", title="Đánh giá", value=value)
+
+    price = re.search(r"\bgia(?:\s+\w+){0,4}\s+(?:dem|tang)\b|\bgia xanh\b", text)
+    if price:
+        amount = re.search(r"(?<!\d)(\d[\d.,]*)(?:\s*(?:d|đ|k|nghin|trieu))?\b", text[price.start():])
+        value = amount[1] if amount else None
+        add(price.start(), "price-counter", title="Giá", value=value)
+
+    cta = re.search(r"\b(?:nut den|o mui ten|mui ten|button)\b", text)
+    if cta:
+        add(cta.start(), "cta-button", title="Xem shop", text_value="Mở Shopee")
+
+    result = []
+    seen = set()
+    for _, item in sorted(found, key=lambda pair: pair[0]):
+        if item["kind"] not in seen:
+            seen.add(item["kind"])
+            result.append(item)
+    return result
+
+
 def visual_plan(brief="", visual=None):
     """Return a safe, renderer-ready visual direction for any topic."""
     raw = visual if isinstance(visual, dict) else {}
     text = plain(brief)
     key = raw.get("id", raw.get("theme"))
-    if not isinstance(key, str) or key not in THEMES:
-        key = next((name for name, pattern in THEME_KEYWORDS.items() if re.search(pattern, text)), "general")
+    detected = next((name for name, pattern in THEME_KEYWORDS.items() if re.search(pattern, text)), "general")
+    if not isinstance(key, str) or key not in THEMES or (key == "general" and detected != "general"):
+        key = detected
     result = dict(THEMES[key])
     result["id"] = key
     for field, choices in (
@@ -79,6 +160,7 @@ def visual_plan(brief="", visual=None):
         result["transition"] = {"mo man": "wipe", "mo dan": "fade", "truot nhe": "slide"}[explicit_transition[1]]
     result["sceneMood"] = direction_label(raw.get("sceneMood"), 80) or result["label"]
     result["insertIdea"] = direction_label(raw.get("insertIdea"), 140)
+    result["objects"] = requested_visual_objects(brief, raw)
     line = raw.get("insertLine")
     if type(line) is int and 1 <= line <= 45:
         result["insertLine"] = line
@@ -126,6 +208,30 @@ def scene_plan(cues, beats, visual, duration):
     return plan
 
 
+def object_rows(cues, visual, duration):
+    """Place typed visual objects on speech cues using the same edit clock."""
+    objects = visual.get("objects", []) if isinstance(visual, dict) else []
+    if not objects or not cues:
+        return []
+    later = cues[1:] or cues
+    rows = []
+    for index, item in enumerate(objects):
+        line = item.get("line")
+        if type(line) is int and 1 <= line <= len(cues):
+            cue = cues[line-1][1]
+        else:
+            cue = later[min(index, len(later)-1)][1]
+        start = max(0, float(cue["start"]))
+        end = min(duration, max(start + 1.35, float(cue["end"]) + .35))
+        if end <= start:
+            continue
+        row = {"start": round(start, 3), "end": round(end, 3),
+               "kind": item["kind"], "title": item.get("title", ""),
+               "text": item.get("text", ""), "value": item.get("value")}
+        rows.append(row)
+    return rows
+
+
 def plain(value):
     return " ".join("".join(ch for ch in unicodedata.normalize("NFD", value.casefold().replace("đ", "d"))
                              if not unicodedata.combining(ch)).split())
@@ -163,6 +269,7 @@ def apply(project, cues, *, headline="", beats=None, brief="", theme=None):
     project["socialSound"] = not calm and not opted_out(brief, "sfx|tieng hieu ung|hieu ung am thanh")
     duration = project["source"]["duration"]
     project["scenePlan"] = scene_plan(cues, beats or {}, project["theme"], duration)
+    project["visualObjects"] = object_rows(cues, project["theme"], duration)
     kept = [row for row in project["segments"] if row["keep"]]
     start = max(kept[0]["start"], cues[0][1]["start"])
     intro_end = min(duration, round(start+cfg["hookSeconds"], 3))
