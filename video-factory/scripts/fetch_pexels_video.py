@@ -31,7 +31,7 @@ def load_env_api_key(env_path):
     return None
 
 
-def search_pexels_videos(api_key, query, orientation="portrait", per_page=5, page=1):
+def search_pexels_videos(api_key, query, orientation="portrait", per_page=5, page=1, *, timeout=30):
     """Query Pexels Video Search API."""
     url = f"https://api.pexels.com/videos/search?query={urllib.parse.quote(query)}&orientation={orientation}&per_page={per_page}&page={page}"
     req = urllib.request.Request(url)
@@ -39,7 +39,7 @@ def search_pexels_videos(api_key, query, orientation="portrait", per_page=5, pag
     req.add_header("User-Agent", "AntigravityVideoFactory/1.0")
 
     try:
-        with urllib.request.urlopen(req) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
             if resp.status == 200:
                 return json.loads(resp.read().decode("utf-8"))
             else:

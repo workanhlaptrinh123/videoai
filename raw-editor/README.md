@@ -92,6 +92,8 @@ Có thể mở **Dùng ảnh hoặc kịch bản có sẵn** ngay trong Trợ l�
   và bối cảnh để tạo chân dung khác. Viết kịch bản và tạo chân dung mới dùng
   `TOKEN_CODEX_API_KEY`. Anh có thể nhập lời thoại để dựng với MC mặc định
   mà không cần khóa Codex.
+  Nếu cài qua EmTroLy, điền khóa Codex và Base URL tại mục **MC Video**. Các
+  thiết lập được lưu cục bộ trong `raw-editor/.env`.
 - Giọng mặc định là **Piper Quang Huy**, nam miền Bắc. Trình dựng tải model ở
   lần dùng đầu tiên và tổng hợp lời đọc tại máy. Để dùng GiongAI, đặt
   `PBAI_TTS_PROVIDER=giongai`, `GIONGAI_API_KEY` và
@@ -103,7 +105,9 @@ Có thể mở **Dùng ảnh hoặc kịch bản có sẵn** ngay trong Trợ l�
   Ảnh đính kèm dùng giọng mặc định hoặc giọng anh ghi trong mô tả.
 - Mặc định video tạo bằng MC ảo dùng bố cục **MC mở đầu → cảnh minh họa toàn
   khung → MC chốt**. Lời dẫn và phụ đề chạy qua cả cảnh minh họa. Cảnh quay
-  đính kèm được ưu tiên, hoặc trình dựng tự vẽ đồ họa theo lời dẫn tại máy.
+  đính kèm được ưu tiên. Nếu có `PEXELS_API_KEY`, trình dựng tìm một cảnh dọc
+  theo lời dẫn và ghi nguồn trong kịch bản dựng. Khi thiếu cảnh phù hợp, trình
+  dựng tự vẽ đồ họa tại máy.
   Kế hoạch và cảnh minh họa được lưu trong dự án, có thể sửa ở mục **Cảnh trám**.
   Ghi `cảnh minh họa trong ô` nếu muốn hiện cảnh quay đính kèm ở góc,
   hoặc `không cảnh minh họa` nếu muốn chỉ hiện MC.

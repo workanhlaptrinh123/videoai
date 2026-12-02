@@ -155,6 +155,7 @@ def visual_plan(brief="", visual=None):
         result["transition"] = {"mo man": "wipe", "mo dan": "fade", "truot nhe": "slide"}[explicit_transition[1]]
     result["sceneMood"] = direction_label(raw.get("sceneMood"), 80) or result["label"]
     result["insertIdea"] = direction_label(raw.get("insertIdea"), 140)
+    result["insertSearch"] = direction_label(raw.get("insertSearch"), 80)
     illustration = raw.get("illustration")
     if isinstance(illustration, dict) and isinstance(illustration.get("items"), list):
         title = direction_label(illustration.get("title"), 55)

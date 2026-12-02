@@ -10,12 +10,14 @@ import sys
 import tempfile
 import textwrap
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 import pipeline as edit
 from commands import plain
 import generate_voice as speech
 from illustration import add_illustration
+from pexels import download_cutaway
 from renderer import render
 import social_video
 import cache as local_cache
@@ -122,7 +124,21 @@ def settings(brief, script="", image=None):
 
 
 def configured_key():
-    return (os.environ.get("TOKEN_CODEX_API_KEY") or os.environ.get("PBAI_CODEX_API_KEY") or "").strip()
+    names = ("TOKEN_CODEX_API_KEY", "PBAI_CODEX_API_KEY")
+    local = speech.tts.load_env(edit.HERE / ".env")
+    return next((value for settings in (os.environ, local) for name in names
+                 if (value := settings.get(name, "").strip())), "")
+
+
+def configured_base_url():
+    local = speech.tts.load_env(edit.HERE / ".env")
+    value = speech.tts.env_value(local, "PBAI_CODEX_BASE_URL") or ROOT
+    url = urlsplit(value)
+    localhost = url.hostname in ("localhost", "127.0.0.1", "::1")
+    if (not url.hostname or url.username is not None or url.query or url.fragment
+            or not (url.scheme == "https" or (url.scheme == "http" and localhost))):
+        raise ValueError("Base URL Codex phải là HTTPS hoặc HTTP trên localhost.")
+    return value.rstrip("/") + "/"
 
 
 def requested_seconds(brief, default=15):
@@ -134,7 +150,7 @@ def requested_seconds(brief, default=15):
 
 
 def gateway(key, endpoint, data, label, maximum):
-    req = Request(ROOT + endpoint, data=json.dumps(data).encode("utf-8"),
+    req = Request(configured_base_url() + endpoint, data=json.dumps(data).encode("utf-8"),
                   headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
     try:
         with build_opener(NoRedirect()).open(req, timeout=180) as response:
@@ -160,6 +176,7 @@ def plan(key, brief, seconds, has_clip):
         'accent: #RRGGBB or omitted; motion: slide/rise/pop; '
         'transition: fade/slide/wipe; closing: overlay/card; sceneMood: Vietnamese max 80 chars explaining the look; '
         'insertLine: 1-based middle line for the illustration, or null; insertIdea: a concrete Vietnamese shot, max 140 chars; '
+        'insertSearch: a short English stock footage search for that same shot, max 80 chars; '
         'illustration: an object with title (max 55 chars) and items (2–3 short Vietnamese labels, max 46 chars each, showing a specific process, contrast or example for that middle line)). '
         "Open with a specific hook in the first line, develop the main points in order, and end with a short takeaway or invitation to act. "
         "Put beat labels only on distinct main points or the final takeaway. Mark only the last beat as takeaway if it contains the closing action or insight. Skip line 1. "
@@ -373,17 +390,32 @@ def build(destination, config, clip, progress, *, storyboard=None):
         p["captions"] = [cue for _, cue in cues]
         p["generated"] = True
         visual = {**visual, "closing": "overlay"}
+        stock_url = None
         if not social_video.opted_out(plain(brief), "canh tram|canh minh hoa|minh hoa"):
             start, end, selected = social_video.illustration_window(cues, duration, visual)
             asset = None
+            cue = selected[1]["text"] if selected else lines[len(lines)//2]
             if clip is not None:
                 asset = edit.add_asset(project, clip, "Cảnh quay đã nhập", ".mp4")
                 p["assets"].append(asset)
+            if not asset or asset["duration"] < .35:
+                query = visual.get("insertSearch") if selected and visual.get("insertLine") == selected[0]+1 else ""
+                if not query and re.search(r"\b(?:lap trinh|python)\b", plain(brief + " " + cue)):
+                    query = "programming laptop coding"
+                found = download_cutaway(query, end - start, work/"pexels.mp4")
+                if found:
+                    video_name, url = found
+                    try:
+                        asset = edit.add_asset(project, work/"pexels.mp4", video_name, ".mp4")
+                        p["assets"].append(asset)
+                        if asset["duration"] >= .35:
+                            stock_url = url
+                    except (OSError, ValueError):
+                        pass
             if asset and asset["duration"] >= .35:
                 end = min(end, round(start + asset["duration"], 3))
                 inset = bool(re.search(r"\b(?:canh (?:tram|minh hoa) (?:trong o|o goc)|o minh hoa)\b", plain(brief)))
             else:
-                cue = selected[1]["text"] if selected else lines[len(lines)//2]
                 if selected and visual.get("insertLine", selected[0]+1) != selected[0]+1:
                     visual.pop("illustration", None)
                 asset = add_illustration(project, p, cue, visual, brief + " " + " ".join(lines))
@@ -392,10 +424,12 @@ def build(destination, config, clip, progress, *, storyboard=None):
         social_video.apply(p, cues, headline=title if storyboard else "", beats=labels, brief=brief, theme=visual)
         edit.write_json(project/"project.json", edit.validate(p,p))
         (project/"Mo-Ta-Va-Kich-Ban.txt").write_text(brief+"\n\n"+(script or "\n".join(lines))+"\n", encoding="utf-8")
-        (project/"Kich-ban-dung.txt").write_text(
-            social_video.script_text(title, lines, labels, p["theme"],
-                                     illustrated=any(row.get("mode") != "inset" for row in p["brolls"])),
-            encoding="utf-8",
+        script_notes = social_video.script_text(
+            title, lines, labels, p["theme"],
+            illustrated=any(row.get("mode") != "inset" for row in p["brolls"]),
         )
+        if stock_url:
+            script_notes += f"Nguồn cảnh minh họa: {stock_url}\n"
+        (project/"Kich-ban-dung.txt").write_text(script_notes, encoding="utf-8")
         render(project)
         project.rename(destination)

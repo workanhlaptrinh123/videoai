@@ -10,6 +10,20 @@ import generate_voice
 
 
 class DefaultVoiceTest(unittest.TestCase):
+    def test_editor_uses_credentials_saved_by_installer(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {}, clear=True):
+            editor = Path(tmp)
+            (editor / ".env").write_text(
+                "PBAI_CODEX_API_KEY=installer-test\nPBAI_CODEX_BASE_URL=https://provider.example/v1\n"
+                f"PBAI_PRESENTER_RUNTIME={(editor / 'test-runtime').as_posix()}\n", encoding="utf-8"
+            )
+            with patch.object(generate_video.edit, "HERE", editor):
+                self.assertEqual(generate_video.configured_key(), "installer-test")
+                self.assertEqual(generate_video.configured_base_url(), "https://provider.example/v1/")
+                self.assertEqual(generate_voice.presenter_runtime(), (editor / "test-runtime").resolve())
+                with patch.dict(os.environ, {"TOKEN_CODEX_API_KEY": "direct-test"}):
+                    self.assertEqual(generate_video.configured_key(), "direct-test")
+
     def test_default_ignores_an_existing_cloud_key(self):
         with patch.dict(os.environ, {}, clear=True), patch.object(
             generate_voice.tts, "load_env", return_value={"GIONGAI_API_KEY": "unused"}

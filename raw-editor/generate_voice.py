@@ -45,7 +45,8 @@ def cloud_voice(config, gender):
 
 def presenter_runtime():
     local = Path(os.environ.get("LOCALAPPDATA", edit.HERE)) / "PhongBanAI" / "presenter-runtime"
-    return Path(os.environ.get("PBAI_PRESENTER_RUNTIME") or local).resolve()
+    settings = tts.load_env(edit.HERE / ".env")
+    return Path(tts.env_value(settings, "PBAI_PRESENTER_RUNTIME") or local).expanduser().resolve()
 
 
 def model_path(runtime, gender):

@@ -63,6 +63,7 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" \
             --title "MC Video ${{ steps.version.outputs.version }}" \
+            --latest=false \
             --generate-notes \
             "mc-video-${{ steps.version.outputs.version }}.zip" \
             "mc-video-${{ steps.version.outputs.version }}.zip.sha256"
