@@ -55,12 +55,12 @@ def described_gender(portrait):
     return None
 
 
-def presenter_direction(runtime, brief, portrait, *, has_photo):
+def presenter_direction(runtime, brief, portrait, *, has_photo, cloud=False):
     voice, presenter = requested_genders(brief)
     if has_photo:
         return voice or presenter or "female", portrait
     described = described_gender(portrait)
-    automatic = described if described == "male" and speech.model_ready(runtime, "male") else "female"
+    automatic = described if described == "male" and (cloud or speech.model_ready(runtime, "male")) else "female"
     appearance = presenter or voice or automatic
     if appearance != described:
         person = "man" if appearance == "male" else "woman"
@@ -103,19 +103,20 @@ def settings(brief, script="", image=None):
     seconds = requested_seconds(brief, None if script else 15)
     key = configured_key()
     if not key and (photo is None or not script):
-        raise ValueError("Chưa có khóa Codex. Đặt PBAI_CODEX_API_KEY trên máy và mở lại trình dựng.")
+        raise ValueError("Đặt TOKEN_CODEX_API_KEY để tạo kịch bản hoặc chân dung, hoặc nhập sẵn cả hai.")
     runtime = speech.presenter_runtime()
     python = runtime / "ditto-env" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     ditto = runtime / "ditto"
     if not all(f.is_file() for f in (python, ditto/"inference.py", ditto/"checkpoints/ditto_cfg/v0.4_hubert_cfg_pytorch.pkl")):
-        raise ValueError("Máy chưa cài bộ tạo người dẫn Piper/Ditto. Xem phần cài đặt trong README của Raw Editor.")
+        raise ValueError("Máy chưa cài bộ tạo người dẫn Ditto. Xem phần cài đặt trong README của Raw Editor.")
     voice, presenter = requested_genders(brief)
-    speech.require_model(runtime, voice or presenter or "female")
+    if not speech.cloud_config().get("GIONGAI_API_KEY"):
+        speech.require_model(runtime, voice or presenter or "female")
     return Settings(key, brief, script, photo, seconds, runtime, python)
 
 
 def configured_key():
-    return (os.environ.get("PBAI_CODEX_API_KEY") or os.environ.get("TOKEN_CODEX_API_KEY") or "").strip()
+    return (os.environ.get("TOKEN_CODEX_API_KEY") or os.environ.get("PBAI_CODEX_API_KEY") or "").strip()
 
 
 def requested_seconds(brief, default=15):
@@ -250,6 +251,9 @@ def build(destination, config, clip, progress, *, storyboard=None):
            "PYTHONIOENCODING": "utf-8"}
     env.pop("TOKEN_CODEX_API_KEY", None)
     env.pop("PBAI_CODEX_API_KEY", None)
+    env.pop("GIONGAI_API_KEY", None)
+    voice_config = speech.cloud_config()
+    cloud = bool(voice_config.get("GIONGAI_API_KEY"))
     ditto = runtime/"ditto"
     with tempfile.TemporaryDirectory(prefix=".generate-", dir=destination.parent) as folder:
         work = Path(folder)
@@ -271,8 +275,7 @@ def build(destination, config, clip, progress, *, storyboard=None):
         else:
             storyboard = plan(key, brief, seconds, clip is not None)
             title, portrait, lines, labels, visual = (storyboard[k] for k in ("title", "portrait", "lines", "beats", "visual"))
-        gender, portrait = presenter_direction(runtime, brief, portrait, has_photo=photo is not None)
-        model = speech.require_model(runtime, gender)
+        gender, portrait = presenter_direction(runtime, brief, portrait, has_photo=photo is not None, cloud=cloud)
         progress("image")
         source_photo = work/"input-image"
         if photo is not None:
@@ -289,7 +292,12 @@ def build(destination, config, clip, progress, *, storyboard=None):
         edit.write_json(work/"lines.json", lines)
         # Keep compatible female clips in cache; the male voice has its own key.
         voice_variant = ()
-        if gender == "male":
+        if cloud:
+            voice_variant = ("giongai", speech.cloud_voice(voice_config, gender),
+                             voice_config.get("GIONGAI_BASE_URL", speech.tts.DEFAULT_API_URL),
+                             voice_config.get("VOICE_API_SPEED", "1"))
+        elif gender == "male":
+            model = speech.require_model(runtime, gender)
             voice_variant = (speech.VOICES[gender], model.stat().st_mtime_ns,
                              model.with_suffix(".onnx.json").stat().st_mtime_ns)
         voice_identity = local_cache.key(VOICE_CACHE_VERSION, str(runtime), lines, seconds or 0, *voice_variant)
@@ -306,7 +314,7 @@ def build(destination, config, clip, progress, *, storyboard=None):
             pass
         else:
             result = edit.run([sys.executable, str(edit.HERE/"generate_voice.py"), str(runtime), str(work), str(seconds or 0), gender],
-                              env=env, timeout=180)
+                              env={**env, **voice_config}, timeout=900 if cloud else 180)
             timing = json.loads(result.strip().splitlines()[-1])
             local_cache.copy_to(work/"voice.wav", voice_cached)
             local_cache.write_json(timing, timing_cached)

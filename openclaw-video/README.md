@@ -52,9 +52,10 @@ giọng gốc không cần khóa Codex hoặc runtime tạo avatar.
 
 Các yêu cầu này chỉ chạy trong chat riêng của chủ bot có ID trong `commands.ownerAllowFrom`.
 Clip Telegram tối đa 20 MB, ảnh tối đa 8 MB, MP4 gửi về tối đa 49 MB. Máy chạy
-OpenClaw cần bật trong lúc dựng. Bot dùng chính Raw Editor và runtime Piper/Ditto
+OpenClaw cần bật trong lúc dựng. Bot dùng chính Raw Editor, GiongAI hoặc Piper và Ditto
 trên máy; xem [hướng dẫn cài Raw Editor](../raw-editor/README.md). Ảnh, clip và
-kịch bản có sẵn được xử lý trên máy sau khi Telegram chuyển tệp đến bot. Nếu
+kịch bản có sẵn được chuyển đến trình dựng. Khi có `GIONGAI_API_KEY` trong
+`raw-editor/.env`, trình dựng gửi lời thoại đến GiongAI để tạo giọng đọc. Nếu
 cần tạo ảnh hoặc lời thoại, Raw Editor dùng khóa Codex đã cấu hình trên máy.
 
 ## Gắn vào OpenClaw khác

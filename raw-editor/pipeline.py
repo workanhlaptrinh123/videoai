@@ -36,7 +36,7 @@ def hyperframes():
         raise ValueError("Chưa cài Node.js hoặc HyperFrames. Chạy setup.ps1.")
     env = {**os.environ, "DO_NOT_TRACK": "1", "HYPERFRAMES_TELEMETRY_DISABLED": "1",
            "PATH": os.pathsep.join([str(Path(tool("ffmpeg")).parent), os.environ.get("PATH", "")])}
-    for key in ("TOKEN_CODEX_API_KEY", "PBAI_CODEX_API_KEY"):
+    for key in ("TOKEN_CODEX_API_KEY", "PBAI_CODEX_API_KEY", "GIONGAI_API_KEY"):
         env.pop(key, None)
     return [node, str(cli)], env
 

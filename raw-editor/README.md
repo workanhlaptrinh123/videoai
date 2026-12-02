@@ -87,12 +87,12 @@ Có thể mở **Dùng ảnh hoặc kịch bản có sẵn** ngay trong Trợ l�
 ảnh người dẫn hoặc nhập lời thoại cho cùng đoạn quay đó.
 
 - Độ dài 4–60 giây, mặc định 15 giây. Video dài cần vài phút để tạo.
-- Gateway `codex.anhlaptrinh.vn` nhận mô tả để viết lời thoại (`cx/gpt-6-luna`)
-  và tạo chân dung (`cx/gpt-image-2`). Đặt khóa gateway bằng biến môi trường
-  `PBAI_CODEX_API_KEY`, hoặc dùng `TOKEN_CODEX_API_KEY` nếu đã có từ Codex.
-  Không đưa khóa vào project hoặc bản ZIP. Ảnh, clip và kịch bản nhập sẵn được
-  xử lý trên máy. Nếu đã có cả ảnh người dẫn và kịch bản, bước tạo không gọi API.
-- Piper đọc lời tiếng Việt và Ditto làm khẩu hình, chuyển động mặt và đầu trên máy.
+- Khi cần viết kịch bản hoặc tạo chân dung từ mô tả, trình dựng dùng gateway
+  Codex với `TOKEN_CODEX_API_KEY`. Anh có thể nhập sẵn cả ảnh và kịch bản.
+- Đặt `GIONGAI_API_KEY` và `GIONGAI_BASE_URL=https://api.giongai.cloud/v1`
+  trong `raw-editor/.env`. Trình dựng gửi từng câu thoại tới GiongAI và lấy
+  thời lượng âm thanh để đặt mốc phụ đề. Khi thiếu khóa, Piper đọc trên máy.
+  Ditto làm khẩu hình, chuyển động mặt và đầu trên máy.
   Chức năng này tạo video người dẫn trước máy quay; chưa tạo động tác toàn thân.
   Ghi `người dẫn nam` hoặc `người dẫn nữ` để chọn hình và giọng tương ứng.
   Nếu muốn chọn riêng giọng, ghi `giọng nam` hoặc `giọng nữ` trong mô tả.
@@ -138,7 +138,7 @@ dùng ở `tools/production/make_video.py` để gọi máy chủ Codex tạo �
 `cx/gpt-image-2`. Trên tài khoản đã thử, `GET /v1/models` hoạt động,
 API tạo ảnh trả kết quả, còn `POST /v1/videos` trả 404.
 
-Luồng **Tạo video từ mô tả** dùng Codex tạo chân dung hư cấu, Piper đọc tiếng
+Luồng **Tạo video từ mô tả** dùng Codex tạo chân dung hư cấu, GiongAI hoặc Piper đọc tiếng
 Việt và [Ditto](https://github.com/antgroup/ditto-talkinghead) tạo khẩu hình
 và chuyển động đầu. Ditto không tạo cử chỉ tay hay chuyển động toàn thân.
 
@@ -150,7 +150,7 @@ Ví dụ, clip pha chế có thể dùng cam ấm và chữ bật nhẹ, còn cl
 có thể dùng font Georgia, nhấn vàng và chuyển cảnh mở màn. Chọn **Tải kịch bản
 dựng** trong dự án để lấy lời thoại và kế hoạch hình ảnh. Nút **Tải project.json**
 lưu cả kiểu dựng đã áp dụng để sửa tiếp. Cảnh trám gợi ý cần có clip anh gửi.
-Ảnh chân dung, giọng Piper và video khẩu hình Ditto đã tạo được cache cục bộ
+Ảnh chân dung, giọng đọc và video khẩu hình Ditto đã tạo được cache cục bộ
 theo nội dung ở `%LOCALAPPDATA%\PhongBanAI\cache`, nên lần tạo lại cùng người
 dẫn và cùng lời thoại không phải chạy lại bước Ditto mất vài phút. Xóa thư mục
 này để xóa cache; đặt

@@ -107,21 +107,11 @@ def generate_video_audio(
     """Generate narration with an explicitly selected provider."""
     selected = (audio_provider or env.get("VIDEO_AUDIO_PROVIDER", "voice-ai")).strip().lower().replace("_", "-")
     if selected in {"voice-ai", "voiceai"}:
-        if not env.get("VOICE_API_KEY"):
-            raise RuntimeError("VOICE_API_KEY is required for --audio-provider voice-ai.")
+        if not (env.get("GIONGAI_API_KEY") or env.get("VOICE_API_KEY")):
+            raise RuntimeError("GIONGAI_API_KEY is required for --audio-provider voice-ai.")
         from voice_ai_tts import synthesize
 
-        voice_env = {**env}
-        return synthesize(
-            text,
-            audio_out,
-            meta_out,
-            voice_env,
-            provider=voice_env.get("VOICE_API_PROVIDER", ""),
-            voice_id=voice_env.get("VOICE_API_VOICE_ID", ""),
-            model_id=voice_env.get("VOICE_API_MODEL_ID", ""),
-            language_code=voice_env.get("VOICE_API_LANGUAGE_CODE", ""),
-        )
+        return synthesize(text, audio_out, meta_out, env)
     if selected == "heygen":
         return generate_speech(heygen_api_key, heygen_voice_id, text, audio_out, meta_out)
     raise RuntimeError(f"Unknown audio provider: {selected}. Use heygen or voice-ai.")
@@ -204,8 +194,8 @@ def main() -> None:
     voice_id = env.get("HEYGEN_VOICE_ID", "")
     avatar_id = env.get("HEYGEN_AVATAR_ID", "")
     audio_provider = (args.audio_provider or env.get("VIDEO_AUDIO_PROVIDER", "voice-ai")).strip().lower()
-    if audio_provider == "voice-ai" and not env.get("VOICE_API_KEY"):
-        raise SystemExit("Missing VOICE_API_KEY for --audio-provider voice-ai.")
+    if audio_provider == "voice-ai" and not (env.get("GIONGAI_API_KEY") or env.get("VOICE_API_KEY")):
+        raise SystemExit("Missing GIONGAI_API_KEY for --audio-provider voice-ai.")
     if audio_provider == "heygen" and (not api_key or not voice_id):
         raise SystemExit("Missing HEYGEN_API_KEY or HEYGEN_VOICE_ID.")
     if not args.skip_avatar and (not api_key or not voice_id):

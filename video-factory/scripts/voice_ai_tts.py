@@ -22,11 +22,12 @@ from pathlib import Path
 from typing import Any
 
 
-DEFAULT_API_URL = "https://api.taogiongai.com/v1"
-DEFAULT_VOICE_ID = "b2d15d82-ec3b-4e8d-bca7-0afa39c69c56"
-DEFAULT_PROVIDER = "minimax"
-DEFAULT_MODEL_ID = "speech-2.8-turbo"
+DEFAULT_API_URL = "https://api.giongai.cloud/v1"
+DEFAULT_VOICE_ID = "pNInz6obpgDQGcFmaJgB"
+DEFAULT_PROVIDER = "elevenlabs"
+DEFAULT_MODEL_ID = "eleven_v3"
 DEFAULT_LANGUAGE_CODE = "Vietnamese"
+LEGACY_API_URL = "https://api.taogiongai.com/v1"
 
 
 class VoiceAPIError(RuntimeError):
@@ -50,9 +51,25 @@ def env_value(env: dict[str, str], name: str, default: str = "") -> str:
     return os.environ.get(name, env.get(name, default)).strip()
 
 
-def is_direct_taogiongai(api_url: str) -> bool:
+def voice_options(env: dict[str, str], *, giongai: bool) -> dict[str, str]:
+    defaults = {
+        "provider": DEFAULT_PROVIDER if giongai else "minimax",
+        "voice_id": DEFAULT_VOICE_ID if giongai else "b2d15d82-ec3b-4e8d-bca7-0afa39c69c56",
+        "model_id": DEFAULT_MODEL_ID if giongai else "speech-2.8-turbo",
+        "language_code": DEFAULT_LANGUAGE_CODE,
+    }
+    values = {}
+    for name, default in defaults.items():
+        value = env_value(env, ("GIONGAI_" if giongai else "VOICE_API_") + name.upper())
+        if giongai and not value:
+            value = env_value(env, "VOICE_API_" + name.upper())
+        values[name] = value or default
+    return values
+
+
+def is_direct_giongai(api_url: str) -> bool:
     parsed = urllib.parse.urlsplit(api_url)
-    return parsed.netloc.lower() == "api.taogiongai.com" or parsed.path.rstrip("/") == "/v1"
+    return parsed.netloc.lower() in {"api.giongai.cloud", "api.taogiongai.com"} or parsed.path.rstrip("/") == "/v1"
 
 
 def submit_url(api_url: str, voice_id: str, direct: bool) -> str:
@@ -224,18 +241,24 @@ def synthesize(
     poll_interval: float = 3,
     idempotency_key: str = "",
 ) -> dict[str, Any]:
-    api_url = env_value(env, "VOICE_API_BASE_URL", DEFAULT_API_URL)
-    api_key = env_value(env, "VOICE_API_KEY")
+    api_key = env_value(env, "GIONGAI_API_KEY")
+    giongai = bool(api_key)
+    if giongai:
+        api_url = env_value(env, "GIONGAI_BASE_URL") or DEFAULT_API_URL
+    else:
+        api_url = env_value(env, "VOICE_API_BASE_URL") or LEGACY_API_URL
+        api_key = env_value(env, "VOICE_API_KEY")
     if not api_key:
-        raise VoiceAPIError("Thiếu VOICE_API_KEY trong .env hoặc biến môi trường.")
-    provider = provider or env_value(env, "VOICE_API_PROVIDER", DEFAULT_PROVIDER)
-    voice_id = voice_id or env_value(env, "VOICE_API_VOICE_ID", DEFAULT_VOICE_ID)
-    model_id = model_id or env_value(env, "VOICE_API_MODEL_ID", DEFAULT_MODEL_ID)
-    language_code = language_code or env_value(env, "VOICE_API_LANGUAGE_CODE", DEFAULT_LANGUAGE_CODE)
+        raise VoiceAPIError("Thiếu GIONGAI_API_KEY trong .env hoặc biến môi trường.")
+    options = voice_options(env, giongai=giongai)
+    provider = provider or options["provider"]
+    voice_id = voice_id or options["voice_id"]
+    model_id = model_id or options["model_id"]
+    language_code = language_code or options["language_code"]
     if not text.strip():
         raise VoiceAPIError("Nội dung đọc không được để trống.")
 
-    direct = is_direct_taogiongai(api_url)
+    direct = is_direct_giongai(api_url)
     cookie_jar = CookieJar()
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cookie_jar))
     csrf_token = "" if direct else csrf_bootstrap(opener, cookie_jar, api_url)
