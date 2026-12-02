@@ -23,7 +23,7 @@ chỉ chèn tư liệu phù hợp do anh gửi, không tải clip theo gợi ý.
 Để dùng lời thoại có sẵn, gửi:
 
 ```text
-Làm video 15 giây, người dẫn nói trên nền xám.
+Làm video 15 giây với MC mặc định.
 Kịch bản đọc nguyên văn:
 “Xin chào mọi người. Rất vui được gặp các bạn hôm nay.”
 
@@ -52,9 +52,10 @@ giọng gốc không cần khóa Codex hoặc runtime tạo avatar.
 
 Các yêu cầu này chỉ chạy trong chat riêng của chủ bot có ID trong `commands.ownerAllowFrom`.
 Clip Telegram tối đa 20 MB, ảnh tối đa 8 MB, MP4 gửi về tối đa 49 MB. Máy chạy
-OpenClaw cần bật trong lúc dựng. Bot dùng chính Raw Editor, Piper Quang Huy mặc định và Ditto
-trên máy; xem [hướng dẫn cài Raw Editor](../raw-editor/README.md). Ảnh, clip và
-kịch bản có sẵn được chuyển đến trình dựng. Để dùng GiongAI, đặt
+OpenClaw cần bật trong lúc dựng. Bot dùng MC AI mặc định của Raw Editor, giọng
+Piper Quang Huy và Ditto trên máy. Gửi ảnh người dẫn hoặc ghi `tạo MC mới` trong
+mô tả để đổi MC. Ảnh, clip và kịch bản có sẵn được chuyển đến trình dựng. Xem
+[hướng dẫn cài Raw Editor](../raw-editor/README.md). Để dùng GiongAI, đặt
 `PBAI_TTS_PROVIDER=giongai` cùng `GIONGAI_API_KEY` trong `raw-editor/.env`. Nếu
 cần tạo ảnh hoặc lời thoại, Raw Editor dùng khóa Codex đã cấu hình trên máy.
 

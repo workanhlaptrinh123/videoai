@@ -5,7 +5,7 @@ PhongBanAI là bộ công cụ dựng video chạy trên Windows, gồm hai lu�
 - **Raw Editor**: nhập video thô, nhận transcript từng từ, cắt đoạn vấp/lặp/im
   lặng, tạo phụ đề, chữ nhấn, zoom, cảnh trám, chỉnh tay và xuất MP4 dọc.
 - **Người dẫn ảo và Telegram**: nhận mô tả hoặc kịch bản tiếng Việt, tự chọn
-  phong cách chữ/màu/chuyển cảnh, tạo chân dung hư cấu, mặc định đọc lời bằng
+  phong cách chữ/màu/chuyển cảnh, dùng MC AI đi kèm app, mặc định đọc lời bằng
   Piper Quang Huy và dùng Ditto tạo khẩu hình cùng chuyển động đầu. MC ảo mở đầu và chốt, xen một
   cảnh minh họa toàn khung ở giữa với lời dẫn và phụ đề liên tục. Plugin Telegram đưa yêu cầu của chủ bot
   vào đúng luồng này; không cần gõ `/taovideo` nếu tin nhắn là một brief dựng
@@ -71,7 +71,7 @@ virtualenv, job render hay MP4 mẫu. Tạo `raw-editor/.env` từ
 `raw-editor/.env.example` trên máy chạy và đặt khóa qua biến môi trường; không
 commit file `.env`.
 
-Các bước tạo ảnh/lời thoại dùng khóa Codex đã cấu hình cục bộ. Piper, Ditto,
+Viết lời thoại hoặc tạo ảnh MC mới dùng khóa Codex đã cấu hình cục bộ. Piper, Ditto,
 FFmpeg và transcript được xử lý trên máy; không tự tải video khách hàng lên
 cloud.
 

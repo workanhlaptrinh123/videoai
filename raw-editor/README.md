@@ -76,7 +76,7 @@ Lệnh tạo phụ đề và cắt theo lời dùng tiếng của video chính.
 ## Tạo video người dẫn từ mô tả
 
 Ở màn hình đầu, nhập mô tả vào **Tạo video từ mô tả** rồi bấm **Tạo video**.
-Ví dụ: `Một người dẫn mặc áo xanh, đứng trên nền xám và chào khán giả, 10 giây`.
+Ví dụ: `Lợi ích của học lập trình, 20 giây`.
 Mở **Thêm ảnh, video hoặc kịch bản** để dùng ảnh người dẫn, thêm cảnh quay
 hoặc dán lời thoại. Khi có **Kịch bản đọc nguyên văn**, hệ thống dùng lời anh
 nhập; nếu không ghi thời lượng, video dài theo nhịp đọc của kịch bản.
@@ -87,16 +87,19 @@ Có thể mở **Dùng ảnh hoặc kịch bản có sẵn** ngay trong Trợ l�
 ảnh người dẫn hoặc nhập lời thoại cho cùng đoạn quay đó.
 
 - Độ dài 4–60 giây, mặc định 15 giây. Video dài cần vài phút để tạo.
-- Khi cần viết kịch bản hoặc tạo chân dung từ mô tả, trình dựng dùng gateway
-  Codex với `TOKEN_CODEX_API_KEY`. Anh có thể nhập sẵn cả ảnh và kịch bản.
+- Video mới dùng [MC AI mặc định](assets/default-presenter.png) đi kèm app.
+  Ảnh người dẫn đính kèm được ưu tiên. Ghi `tạo MC mới` rồi mô tả trang phục
+  và bối cảnh để tạo chân dung khác. Viết kịch bản và tạo chân dung mới dùng
+  `TOKEN_CODEX_API_KEY`. Anh có thể nhập lời thoại để dựng với MC mặc định
+  mà không cần khóa Codex.
 - Giọng mặc định là **Piper Quang Huy**, nam miền Bắc. Trình dựng tải model ở
   lần dùng đầu tiên và tổng hợp lời đọc tại máy. Để dùng GiongAI, đặt
   `PBAI_TTS_PROVIDER=giongai`, `GIONGAI_API_KEY` và
   `GIONGAI_BASE_URL=https://api.giongai.cloud/v1` trong `raw-editor/.env`.
   Ditto làm khẩu hình, chuyển động mặt và đầu trên máy.
   Chức năng này tạo video người dẫn trước máy quay; chưa tạo động tác toàn thân.
-  Ghi `người dẫn nam` hoặc `người dẫn nữ` để chọn hình và giọng tương ứng.
-  Nếu muốn chọn riêng giọng, ghi `giọng nam` hoặc `giọng nữ` trong mô tả.
+  Ghi `người dẫn nữ` để tạo chân dung nữ và chọn giọng nữ. Ghi `giọng nam`
+  hoặc `giọng nữ` trong mô tả để chọn riêng giọng.
   Ảnh đính kèm dùng giọng mặc định hoặc giọng anh ghi trong mô tả.
 - Mặc định video tạo bằng MC ảo dùng bố cục **MC mở đầu → cảnh minh họa toàn
   khung → MC chốt**. Lời dẫn và phụ đề chạy qua cả cảnh minh họa. Cảnh quay
@@ -137,8 +140,8 @@ dùng ở `tools/production/make_video.py` để gọi máy chủ Codex tạo �
 `cx/gpt-image-2`. Trên tài khoản đã thử, `GET /v1/models` hoạt động,
 API tạo ảnh trả kết quả, còn `POST /v1/videos` trả 404.
 
-Luồng **Tạo video từ mô tả** dùng Codex tạo chân dung hư cấu, GiongAI hoặc Piper đọc tiếng
-Việt và [Ditto](https://github.com/antgroup/ditto-talkinghead) tạo khẩu hình
+Luồng **Tạo video từ mô tả** dùng GiongAI hoặc Piper đọc tiếng Việt
+và [Ditto](https://github.com/antgroup/ditto-talkinghead) tạo khẩu hình
 và chuyển động đầu. Ditto không tạo cử chỉ tay hay chuyển động toàn thân.
 
 ## Dùng bộ khung cho nhiều chủ đề

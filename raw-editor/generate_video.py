@@ -26,13 +26,15 @@ IMAGE_MODEL = "cx/gpt-image-2"
 PORTRAIT_CACHE_VERSION = "portrait-v2"
 VOICE_CACHE_VERSION = "voice-v2"
 ANIMATED_CACHE_VERSION = "ditto-pytorch-v1"
+DEFAULT_PORTRAIT = edit.HERE / "assets" / "default-presenter.png"
 MAX_BRIEF = 4096
 MAX_SCRIPT = 3500
 MAX_PHOTO = 8 * 1024**2
 DURATION = re.compile(r"(?<![\d.,])([0-9]+(?:[.,][0-9]+)?)\s*(giay|s|sec|phut)\b")
 CREATE = re.compile(r"^(?:(?:toi muon|anh muon|toi can|anh can|hay|em oi|em|anh|cho anh|giup anh|giup em|lam on)[,\s]+)*(?:(?:tao|lam|dung)\s+(?:(?:cho anh|cho em|giup anh|mot|cai)\s+)*(?:video|clip)\b|tao\s+nguoi\s+dan\b)")
 VOICE_GENDER = re.compile(r"\bgiong (?:(?:doc|noi|thuyet minh) )?(?:cua )?(nam|nu)\b")
-PRESENTER_GENDER = re.compile(r"\b(?:nguoi dan|mc|nguoi thuyet minh)(?: chuong trinh)? (?:la )?(?:mot )?(nam|nu|nguoi dan ong|nguoi phu nu)\b")
+PRESENTER_GENDER = re.compile(r"\b(?:nguoi dan|mc|nguoi thuyet minh)(?: chuong trinh)?(?: ao| ai)? (?:la )?(?:mot )?(nam|nu|nguoi dan ong|nguoi phu nu)\b")
+NEW_PRESENTER = re.compile(r"\b(?:tao|dung|doi sang) (?:mot )?(?:nguoi dan|mc)(?: ao| ai)? moi\b")
 GENDERS = {"nam": "male", "nu": "female", "nguoi dan ong": "male", "nguoi phu nu": "female"}
 ENGLISH_GENDER = re.compile(r"\b(man|male|woman|female)\b", re.I)
 
@@ -48,6 +50,12 @@ def presenter_preferences(brief):
     appearance = GENDERS[presenter[1]] if presenter else None
     gender = GENDERS[voice[1]] if voice else appearance or speech.DEFAULT_GENDER
     return gender, appearance or gender
+
+
+def wants_new_portrait(brief):
+    text = plain(brief)
+    presenter = PRESENTER_GENDER.search(text)
+    return bool(NEW_PRESENTER.search(text) or (presenter and GENDERS[presenter[1]] == "female"))
 
 
 def described_gender(portrait):
@@ -100,8 +108,8 @@ def settings(brief, script="", image=None):
             raise ValueError("Chọn ảnh người dẫn PNG, JPG hoặc WebP, tối đa 8 MB.") from None
     seconds = requested_seconds(brief, None if script else 15)
     key = configured_key()
-    if not key and (photo is None or not script):
-        raise ValueError("Đặt TOKEN_CODEX_API_KEY để tạo kịch bản hoặc chân dung, hoặc nhập sẵn cả hai.")
+    if not key and (not script or (photo is None and wants_new_portrait(brief))):
+        raise ValueError("Đặt TOKEN_CODEX_API_KEY để viết kịch bản hoặc tạo ảnh MC mới.")
     runtime = speech.presenter_runtime()
     python = runtime / "ditto-env" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     ditto = runtime / "ditto"
@@ -276,16 +284,19 @@ def build(destination, config, clip, progress, *, storyboard=None):
         else:
             storyboard = plan(key, brief, seconds, clip is not None)
             title, portrait, lines, labels, visual = (storyboard[k] for k in ("title", "portrait", "lines", "beats", "visual"))
-        gender, portrait = presenter_direction(brief, portrait, has_photo=photo is not None)
+        new_portrait = photo is None and wants_new_portrait(brief)
+        gender, portrait = presenter_direction(brief, portrait, has_photo=not new_portrait)
         progress("image")
-        source_photo = work/"input-image"
+        source_photo = DEFAULT_PORTRAIT
+        image_filter = "scale=576:1024:force_original_aspect_ratio=increase,crop=576:1024,setsar=1"
         if photo is not None:
+            source_photo = work/"input-image"
             source_photo.write_bytes(photo)
             # Fit a supplied photo so a face at the edge of a landscape shot is not cropped away.
             image_filter = "scale=576:1024:force_original_aspect_ratio=decrease,pad=576:1024:(ow-iw)/2:(oh-ih)/2:color=0x202020,setsar=1"
-        else:
+        elif new_portrait:
+            source_photo = work/"input-image"
             portrait_image(key, portrait, source_photo)
-            image_filter = "scale=576:1024:force_original_aspect_ratio=increase,crop=576:1024,setsar=1"
         portrait_path = project/"Nguoi-Dan.png"
         edit.run([ffmpeg, "-v", "error", "-nostdin", "-i", str(source_photo), "-vf", image_filter,
                   "-frames:v", "1", "-update", "1", str(portrait_path)], timeout=45)
