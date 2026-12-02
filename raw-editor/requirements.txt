@@ -1,3 +1,4 @@
 faster-whisper==1.2.1
 huggingface-hub==1.30.0
 av==18.1.1
+piper-tts==1.8.0

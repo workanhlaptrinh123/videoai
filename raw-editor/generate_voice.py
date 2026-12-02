@@ -8,12 +8,13 @@ import sys
 import wave
 
 import pipeline as edit
+from install_male_voice import MALE_MODEL, install as install_male_model
 
 # Use the same API client as the standalone video factory.
 sys.path.append(str(edit.HERE.parent / "video-factory" / "scripts"))
 import voice_ai_tts as tts
 
-MALE_MODEL = "vi_VN-csa-voice-piper-v3-medium.onnx"
+DEFAULT_GENDER = "male"
 VOICES = {
     "female": ("vi_VN-vais1000-medium.onnx", None, 1.0),
     "male": (MALE_MODEL, 2, 1.2),  # Quang Huy, northern Vietnamese
@@ -22,9 +23,17 @@ VOICES = {
 
 def cloud_config():
     local = tts.load_env(edit.HERE / ".env")
+    provider = tts.env_value(local, "PBAI_TTS_PROVIDER", "piper").lower()
+    if provider in ("", "piper"):
+        return {}
+    if provider != "giongai":
+        raise ValueError("Đặt PBAI_TTS_PROVIDER thành piper hoặc giongai.")
     names = ("GIONGAI_API_KEY", "GIONGAI_BASE_URL", "GIONGAI_PROVIDER", "GIONGAI_VOICE_ID",
              "GIONGAI_MODEL_ID", "GIONGAI_LANGUAGE_CODE", "VOICE_API_SPEED")
-    return {name: tts.env_value(local, name) for name in names if tts.env_value(local, name)}
+    config = {name: value for name in names if (value := tts.env_value(local, name))}
+    if not config.get("GIONGAI_API_KEY"):
+        raise ValueError("Thêm GIONGAI_API_KEY để dùng GiongAI hoặc chọn PBAI_TTS_PROVIDER=piper.")
+    return config
 
 
 def cloud_voice(config, gender):
@@ -51,8 +60,9 @@ def model_ready(runtime, gender):
 def require_model(runtime, gender):
     if not model_ready(runtime, gender):
         if gender == "male":
-            raise ValueError("Máy chưa có giọng nam. Chạy python install_male_voice.py trong raw-editor rồi thử lại.")
-        raise ValueError("Máy chưa có giọng nữ Piper. Xem phần cài bộ tạo người dẫn trong README của Raw Editor.")
+            install_male_model(runtime)
+        else:
+            raise ValueError("Máy chưa có giọng nữ Piper. Xem phần cài bộ tạo người dẫn trong README của Raw Editor.")
     return model_path(runtime, gender)
 
 
@@ -92,7 +102,10 @@ def giongai_reader(work, config, gender):
 def piper_reader(runtime, gender):
     model = require_model(runtime, gender)
     sys.path.insert(0, str(runtime/"voice-deps"))
-    from piper import PiperVoice, SynthesisConfig
+    try:
+        from piper import PiperVoice, SynthesisConfig
+    except ImportError as error:
+        raise ValueError("Máy chưa có thư viện Piper. Chạy setup.ps1 trong raw-editor rồi thử lại.") from error
 
     _, speaker, length_scale = VOICES[gender]
     voice = PiperVoice.load(str(model))
@@ -108,7 +121,7 @@ def piper_reader(runtime, gender):
     return voice.config.sample_rate, frames
 
 
-def synthesize(runtime, work, seconds, gender="female"):
+def synthesize(runtime, work, seconds, gender=DEFAULT_GENDER):
     config = cloud_config()
     if config.get("GIONGAI_API_KEY"):
         rate, frames = giongai_reader(work, config, gender)
@@ -135,6 +148,6 @@ def synthesize(runtime, work, seconds, gender="female"):
 if __name__ == "__main__":
     try:
         print(json.dumps(synthesize(Path(sys.argv[1]), Path(sys.argv[2]), float(sys.argv[3]),
-                                    sys.argv[4] if len(sys.argv) > 4 else "female")))
+                                    sys.argv[4] if len(sys.argv) > 4 else DEFAULT_GENDER)))
     except (ImportError, OSError, ValueError, tts.VoiceAPIError) as e:
         raise SystemExit(str(e)) from None

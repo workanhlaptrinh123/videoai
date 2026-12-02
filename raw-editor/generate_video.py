@@ -41,11 +41,13 @@ def is_request(value):
     return isinstance(value, str) and bool(CREATE.search(plain(value)))
 
 
-def requested_genders(brief):
+def presenter_preferences(brief):
     text = plain(brief)
     voice = VOICE_GENDER.search(text)
     presenter = PRESENTER_GENDER.search(text)
-    return (GENDERS[voice[1]] if voice else None, GENDERS[presenter[1]] if presenter else None)
+    appearance = GENDERS[presenter[1]] if presenter else None
+    gender = GENDERS[voice[1]] if voice else appearance or speech.DEFAULT_GENDER
+    return gender, appearance or gender
 
 
 def described_gender(portrait):
@@ -56,17 +58,12 @@ def described_gender(portrait):
     return None
 
 
-def presenter_direction(runtime, brief, portrait, *, has_photo, cloud=False):
-    voice, presenter = requested_genders(brief)
-    if has_photo:
-        return voice or presenter or "female", portrait
-    described = described_gender(portrait)
-    automatic = described if described == "male" and (cloud or speech.model_ready(runtime, "male")) else "female"
-    appearance = presenter or voice or automatic
-    if appearance != described:
+def presenter_direction(brief, portrait, *, has_photo):
+    voice, appearance = presenter_preferences(brief)
+    if not has_photo and appearance != described_gender(portrait):
         person = "man" if appearance == "male" else "woman"
         portrait = f"Show exactly one adult {person} as the presenter. {portrait}"
-    return voice or appearance, portrait
+    return voice, portrait
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -110,9 +107,9 @@ def settings(brief, script="", image=None):
     ditto = runtime / "ditto"
     if not all(f.is_file() for f in (python, ditto/"inference.py", ditto/"checkpoints/ditto_cfg/v0.4_hubert_cfg_pytorch.pkl")):
         raise ValueError("Máy chưa cài bộ tạo người dẫn Ditto. Xem phần cài đặt trong README của Raw Editor.")
-    voice, presenter = requested_genders(brief)
-    if not speech.cloud_config().get("GIONGAI_API_KEY"):
-        speech.require_model(runtime, voice or presenter or "female")
+    voice, _ = presenter_preferences(brief)
+    if not speech.cloud_config() and voice == "female":
+        speech.require_model(runtime, voice)
     return Settings(key, brief, script, photo, seconds, runtime, python)
 
 
@@ -160,7 +157,7 @@ def plan(key, brief, seconds, has_clip):
         "Put beat labels only on distinct main points or the final takeaway. Mark only the last beat as takeaway if it contains the closing action or insight. Skip line 1. "
         "Sound like a person talking to a friend: one concrete tip or example, with a short opening that gets to the point. "
         "Use the actual topic and words from the relevant spoken point for each label. Never highlight filler like Chẳng hạn, Vậy nên or Thử nhé. "
-        "Portrait describes one person from the chest up, their clothes and background, not what they say or do. Start portrait with 'An adult man' or 'An adult woman'; follow any requested presenter gender. If the brief asks for a shop, describe the presenter seated inside that shop. "
+        "Portrait describes one person from the chest up, their clothes and background, not what they say or do. Start portrait with 'An adult man' by default or 'An adult woman' for a requested female presenter or voice. A requested presenter gender takes precedence over voice gender. If the brief asks for a shop, describe the presenter seated inside that shop. "
         "Use only the visual setting requested, or a plain studio background if unspecified. Never depict or identify a real person. "
         "Write a natural voiceover with one short clause per line (no more than 110 characters per line), no scene directions, "
         "timestamps, greetings unless useful, emoji or markup. Preserve exact dialogue if the brief requests it. "
@@ -256,7 +253,8 @@ def build(destination, config, clip, progress, *, storyboard=None):
     env.pop("PBAI_CODEX_API_KEY", None)
     env.pop("GIONGAI_API_KEY", None)
     voice_config = speech.cloud_config()
-    cloud = bool(voice_config.get("GIONGAI_API_KEY"))
+    cloud = bool(voice_config)
+    env["PBAI_TTS_PROVIDER"] = "giongai" if cloud else "piper"
     ditto = runtime/"ditto"
     with tempfile.TemporaryDirectory(prefix=".generate-", dir=destination.parent) as folder:
         work = Path(folder)
@@ -278,7 +276,7 @@ def build(destination, config, clip, progress, *, storyboard=None):
         else:
             storyboard = plan(key, brief, seconds, clip is not None)
             title, portrait, lines, labels, visual = (storyboard[k] for k in ("title", "portrait", "lines", "beats", "visual"))
-        gender, portrait = presenter_direction(runtime, brief, portrait, has_photo=photo is not None, cloud=cloud)
+        gender, portrait = presenter_direction(brief, portrait, has_photo=photo is not None)
         progress("image")
         source_photo = work/"input-image"
         if photo is not None:

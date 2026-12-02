@@ -4,10 +4,8 @@ from pathlib import Path
 import tempfile
 from urllib.request import urlopen
 
-from generate_voice import MALE_MODEL, presenter_runtime
-
-
 # Cake by VPBank, MIT. Pin the model and config together to the same revision.
+MALE_MODEL = "vi_VN-csa-voice-piper-v3-medium.onnx"
 VOICE_URL = ("https://huggingface.co/CakeByVPBank/piper-pgl-v4-vi_VN-version39_epoch39/"
              "resolve/8ea50134bea762f6a1faac671e1a33c41871289c/")
 FILES = {
@@ -16,8 +14,7 @@ FILES = {
 }
 
 
-def install():
-    runtime = presenter_runtime()
+def install(runtime):
     runtime.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".piper-", dir=runtime) as staging:
         pending = {}
@@ -46,4 +43,6 @@ def install():
 
 
 if __name__ == "__main__":
-    install()
+    from generate_voice import presenter_runtime
+
+    install(presenter_runtime())

@@ -89,14 +89,15 @@ Có thể mở **Dùng ảnh hoặc kịch bản có sẵn** ngay trong Trợ l�
 - Độ dài 4–60 giây, mặc định 15 giây. Video dài cần vài phút để tạo.
 - Khi cần viết kịch bản hoặc tạo chân dung từ mô tả, trình dựng dùng gateway
   Codex với `TOKEN_CODEX_API_KEY`. Anh có thể nhập sẵn cả ảnh và kịch bản.
-- Đặt `GIONGAI_API_KEY` và `GIONGAI_BASE_URL=https://api.giongai.cloud/v1`
-  trong `raw-editor/.env`. Trình dựng gửi từng câu thoại tới GiongAI và lấy
-  thời lượng âm thanh để đặt mốc phụ đề. Khi thiếu khóa, Piper đọc trên máy.
+- Giọng mặc định là **Piper Quang Huy**, nam miền Bắc. Trình dựng tải model ở
+  lần dùng đầu tiên và tổng hợp lời đọc tại máy. Để dùng GiongAI, đặt
+  `PBAI_TTS_PROVIDER=giongai`, `GIONGAI_API_KEY` và
+  `GIONGAI_BASE_URL=https://api.giongai.cloud/v1` trong `raw-editor/.env`.
   Ditto làm khẩu hình, chuyển động mặt và đầu trên máy.
   Chức năng này tạo video người dẫn trước máy quay; chưa tạo động tác toàn thân.
   Ghi `người dẫn nam` hoặc `người dẫn nữ` để chọn hình và giọng tương ứng.
   Nếu muốn chọn riêng giọng, ghi `giọng nam` hoặc `giọng nữ` trong mô tả.
-  Khi gửi ảnh của anh, ghi rõ giọng muốn dùng; trình dựng không đoán giọng từ ảnh.
+  Ảnh đính kèm dùng giọng mặc định hoặc giọng anh ghi trong mô tả.
 - Mặc định video tạo bằng MC ảo dùng bố cục **MC mở đầu → cảnh minh họa toàn
   khung → MC chốt**. Lời dẫn và phụ đề chạy qua cả cảnh minh họa. Cảnh quay
   đính kèm được ưu tiên, hoặc trình dựng tự vẽ đồ họa theo lời dẫn tại máy.
@@ -111,14 +112,13 @@ Có thể mở **Dùng ảnh hoặc kịch bản có sẵn** ngay trong Trợ l�
   hoặc đặt `PBAI_PRESENTER_RUNTIME` tới thư mục runtime. Cần checkout
   [Ditto](https://github.com/antgroup/ditto-talkinghead) trong `ditto/` với
   checkpoint PyTorch trong `ditto/checkpoints/`, môi trường Python của Ditto
-  trong `ditto-env/`, thư viện `piper-tts` trong `voice-deps/` (cài bằng
-  `python -m pip install --target voice-deps piper-tts==1.8.0`), và cặp tệp
-  `vi_VN-vais1000-medium.onnx` và `vi_VN-vais1000-medium.onnx.json` ở thư mục gốc runtime.
-  Máy đang dùng đã có runtime; máy khác cần cài runtime và tự cấu hình khóa.
-  Để thêm giọng nam, chạy `python install_male_voice.py` trong `raw-editor` một lần.
-  Lệnh chỉ tải model [Piper của Cake by VPBank](https://huggingface.co/CakeByVPBank/piper-pgl-v4-vi_VN-version39_epoch39)
-  (giọng Quang Huy, nam miền Bắc; model phát hành theo MIT). Tạo giọng sau khi tải chạy
-  trên máy, không cần tài khoản hay khóa API riêng cho giọng đọc.
+  trong `ditto-env/`. `setup.ps1` cài thư viện Piper cho Raw Editor. Máy dùng
+  bản cũ có thể chạy lại setup để nhận thư viện. Muốn tải sẵn model giọng nam,
+  chạy `python install_male_voice.py` trong `raw-editor`. Model
+  [Quang Huy của Cake by VPBank](https://huggingface.co/CakeByVPBank/piper-pgl-v4-vi_VN-version39_epoch39)
+  phát hành theo MIT. Sau khi tải, giọng đọc chạy offline và không cần API key.
+  Nếu muốn dùng giọng nữ Piper, đặt `vi_VN-vais1000-medium.onnx` và
+  `vi_VN-vais1000-medium.onnx.json` vào thư mục gốc runtime.
 
 ## Ghép người nói lên cảnh chính
 
