@@ -353,7 +353,7 @@ export default {
           await remember(draftLocation, draft.storyboardId);
           guard();
           await queueDelivery(sender, draft.storyboardId, true);
-          return {text: "Em đang viết lời thoại và chọn font, màu, chuyển cảnh theo chủ đề. Xong em gửi kịch bản vào đây."};
+          return {text: "Em đang viết lời thoại và chọn màu, nhịp chữ, chuyển cảnh theo chủ đề. Xong em gửi kịch bản vào đây."};
         }
         if (mode || intent === "xem" || intent === "trang thai") {
           const job = await latest(location);

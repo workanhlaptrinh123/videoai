@@ -13,6 +13,9 @@ PhongBanAI là bộ công cụ dựng video chạy trên Windows, gồm hai lu�
 
 ## Cấu trúc
 
+Giao diện và chữ trong video dùng **Be Vietnam Pro SemiBold**. Font được
+đóng gói cùng app tại [assets/fonts](assets/fonts) và dùng được khi dựng offline.
+
 ```text
 raw-editor/       máy chủ editor, renderer, pipeline transcript và avatar
 openclaw-video/   plugin OpenClaw cho Telegram

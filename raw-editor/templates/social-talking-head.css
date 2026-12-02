@@ -4,13 +4,10 @@
   --social-paper:#fffef6;
   --social-shadow:0 .6cqw 1.8cqw #04101556;
   --social-bg:#101722;
-  --social-font:"Segoe UI";
 }
-.social .titles, .social .graphics { font-family:var(--social-font),"Segoe UI",Arial,sans-serif; }
-.social .captions { font-family:"Segoe UI",Arial,sans-serif; }
 .social .titles, .social.generated .titles {
   top:7.5%; left:7%; right:9%; text-align:left;
-  font-size:7.5cqw; font-weight:900; line-height:1.06; color:var(--social-ink);
+  font-size:7.5cqw; font-weight:600; line-height:1.06; color:var(--social-ink);
 }
 .social .titles span, .social.generated .titles span {
   padding:.27em .42em .32em; background:var(--social-accent); border:0;
@@ -18,7 +15,7 @@
 }
 .social .graphics, .social.generated .graphics {
   top:auto; bottom:26%; left:7%; right:12%; text-align:left;
-  font-size:6.25cqw; font-weight:900; line-height:1.1; color:var(--social-ink);
+  font-size:6.25cqw; font-weight:600; line-height:1.1; color:var(--social-ink);
 }
 .social .graphics span, .social.generated .graphics span {
   padding:.3em .49em .35em; background:var(--social-paper); border:none;
@@ -42,7 +39,7 @@
   background:none; box-shadow:none; text-wrap:balance;
 }
 .social .captions {
-  left:8%; right:13%; bottom:13%; font-size:4.9cqw; font-weight:800; color:#fff;
+  left:8%; right:13%; bottom:13%; font-size:4.9cqw; font-weight:600; color:#fff;
 }
 .social .captions span { background:#101722ee; padding:.23em .47em; }
 .social[data-caption="clean"] .captions span { background:#101722c9; border-radius:.12em; }

@@ -6,6 +6,8 @@ import re
 import subprocess
 from pathlib import Path
 
+from video_font import write_video_css
+
 
 SLUG = "video_ai_vuong_dau_go_do"
 INTRO_DURATION = 3.28
@@ -230,7 +232,8 @@ def write_files():
 </html>
 """, encoding="utf-8")
 
-    Path("styles.css").write_text(Path("templates/avatar_intro_heygen_motion_graphics/styles.css.template").read_text(encoding="utf-8-sig"), encoding="utf-8")
+    template = Path("templates/avatar_intro_heygen_motion_graphics/styles.css.template")
+    write_video_css(Path.cwd(), template.read_text(encoding="utf-8-sig"))
 
 
 if __name__ == "__main__":

@@ -13,6 +13,7 @@ import wave
 
 from pipeline import FPS, HERE, hyperframes, load, probe, run, tool, write_json
 from social_video import STYLE, TEMPLATE, visual_plan
+from typography import FONT_CSS, FONT_FILE, ILLUSTRATION_FILE, embed_illustration_font
 
 SOCIAL_CSS = HERE / "templates" / "social-talking-head.css"
 
@@ -212,7 +213,7 @@ def composition(p, spans, frames):
     visual_attrs = ""
     if theme:
         vars_ = ";".join(f"--social-{css}:{theme[key]}" for css, key in
-                         (("accent", "accent"), ("ink", "ink"), ("paper", "paper"), ("bg", "bg"), ("font", "titleFont")))
+                         (("accent", "accent"), ("ink", "ink"), ("paper", "paper"), ("bg", "bg")))
         visual_attrs = f' style="{escape(vars_, quote=True)}" data-caption="{theme["caption"]}" data-theme="{theme["id"]}"'
     parts = [f'<video id="speaker" class="clip" muted playsinline src="video.mp4" data-start="0" data-duration="{dur:.6f}" data-track-index="0"></video>',
              f'<audio id="voice" class="clip" src="voice.wav" data-start="0" data-duration="{dur:.6f}" data-track-index="1"></audio>']
@@ -305,9 +306,11 @@ def composition(p, spans, frames):
                     moves.append(f'tl.to("#{ident} span",{{opacity:0,duration:{edge:.6f},ease:"sine.inOut"}},{start+duration-edge:.6f});')
             track += 1
     return """<!doctype html><html lang="vi"><head><meta charset="utf-8">
+<link rel="stylesheet" href="fonts/be-vietnam-pro.css">
 <style>
 *{box-sizing:border-box}html,body{margin:0;background:#101318}
-#raw{position:relative;width:1080px;height:1920px;overflow:hidden;background:#101318;color:white;font-family:Arial,sans-serif;container-type:inline-size}
+#raw{position:relative;width:1080px;height:1920px;overflow:hidden;background:#101318;color:white;font:600 1rem "Be Vietnam Pro",Arial,sans-serif;font-synthesis:none;container-type:inline-size}
+#raw b,#raw strong{font-weight:inherit}
 #raw.social[data-theme="shop"]{background:#fff;color:#111}
 #raw.social[data-theme="shop"]::before{content:"";position:absolute;z-index:0;pointer-events:none;left:-18%;top:-12%;width:136%;height:34%;background:var(--social-accent);border-radius:0 0 50% 50%;transform:rotate(-3deg);opacity:.96}
 #raw.social[data-theme="shop"]::after{content:"";position:absolute;z-index:0;pointer-events:none;left:-18%;top:-6%;width:136%;height:34%;border-bottom:8px solid #111;border-radius:0 0 50% 50%;transform:rotate(-3deg);opacity:.12}
@@ -320,19 +323,19 @@ def composition(p, spans, frames):
 .presenter.center{width:68%;height:60%;left:16%;bottom:14%}
 .overlay{position:absolute;left:68px;right:68px;text-align:center;line-height:1.16;text-wrap:balance;overflow-wrap:anywhere}
 .overlay span{display:inline-block;padding:.25em .5em;border-radius:.27em}
-.captions{bottom:190px;font-size:58px;font-weight:700;z-index:6}.captions>span{background:#101318eb}.captions .cue-token{display:inline;padding:0;background:transparent}
-.titles{top:160px;font-size:72px;font-weight:800;color:#122;z-index:5}.titles span{background:#b5f480}
-.graphics{top:40%;font-size:65px;font-weight:800;z-index:4}.graphics span{background:#131623ed;border-left:10px solid #b5f480;padding:.55em .7em}
+.captions{bottom:190px;font-size:58px;font-weight:600;z-index:6}.captions>span{background:#101318eb}.captions .cue-token{display:inline;padding:0;background:transparent}
+.titles{top:160px;font-size:72px;font-weight:600;color:#122;z-index:5}.titles span{background:#b5f480}
+.graphics{top:40%;font-size:65px;font-weight:600;z-index:4}.graphics span{background:#131623ed;border-left:10px solid #b5f480;padding:.55em .7em}
 .visual-object{position:absolute;z-index:4;pointer-events:none;box-shadow:0 .8cqw 2cqw #07111a2c}
-.visual-object.highlight-strip{left:7%;right:12%;top:28%;height:8%;display:flex;align-items:center;padding:0 4%;background:var(--social-accent);color:var(--social-ink);border-radius:1.2cqw;font-size:5.2cqw;font-weight:900;transform:skewX(-12deg)}
+.visual-object.highlight-strip{left:7%;right:12%;top:28%;height:8%;display:flex;align-items:center;padding:0 4%;background:var(--social-accent);color:var(--social-ink);border-radius:1.2cqw;font-size:5.2cqw;font-weight:600;transform:skewX(-12deg)}
 .visual-object.highlight-strip span{transform:skewX(12deg)}
 .visual-object.bar-chart,.visual-object.bar-chart-3d{right:7%;top:30%;width:46%;height:27%;padding:4% 4% 3%;background:#fff;color:#111;border:1px solid #111;border-radius:2cqw}
-.viz-title{font-size:4.2cqw;font-weight:900;margin-bottom:5%;text-align:left}.viz-bars{height:72%;display:flex;align-items:end;gap:4%;border-bottom:2px solid #111;padding:0 3%}.viz-bar{display:block;position:relative;flex:1;height:var(--bar);background:var(--social-accent);transform-origin:bottom;border-radius:1cqw 1cqw 0 0}.viz-bar b{position:absolute;inset:0 -1px -1px auto;width:22%;background:#111;opacity:.2;transform:skewY(-28deg);transform-origin:bottom}
+.viz-title{font-size:4.2cqw;font-weight:600;margin-bottom:5%;text-align:left}.viz-bars{height:72%;display:flex;align-items:end;gap:4%;border-bottom:2px solid #111;padding:0 3%}.viz-bar{display:block;position:relative;flex:1;height:var(--bar);background:var(--social-accent);transform-origin:bottom;border-radius:1cqw 1cqw 0 0}.viz-bar b{position:absolute;inset:0 -1px -1px auto;width:22%;background:#111;opacity:.2;transform:skewY(-28deg);transform-origin:bottom}
 .visual-object.bar-chart-3d{perspective:900px}.bar-chart-3d .viz-bar{transform:skewY(-10deg) rotateX(2deg);box-shadow:8px 0 0 #1765c1}
-.visual-object.video-card{left:7%;top:43%;width:45%;height:22%;padding:4%;background:#fff;border:1px solid #111;border-radius:2cqw;color:#111}.viz-pixel-grid{position:absolute;inset:12% 10% 27%;background:repeating-linear-gradient(90deg,#dcecff 0 9%,#fff 9% 12%),repeating-linear-gradient(0deg,#2e8bff33 0 12%,transparent 12% 16%);border:2px solid #111}.viz-play{position:absolute;left:45%;top:30%;font-size:8cqw;color:#111}.video-card span{position:absolute;left:10%;bottom:7%;font-size:3.8cqw;font-weight:900}
-.visual-object.rating{left:7%;top:68%;width:43%;padding:4%;background:#fff;border:1px solid #111;border-radius:2cqw;color:#111}.viz-stars{font-size:5.2cqw;letter-spacing:.08em;color:var(--social-accent);text-shadow:1px 1px #111}.rating strong{display:block;font-size:5.2cqw}.rating span{font-size:3.5cqw;font-weight:800}
-.visual-object.price-counter{right:7%;top:63%;width:42%;padding:4%;background:var(--social-accent);color:#111;border-radius:2cqw;display:flex;align-items:center;justify-content:space-between;font-weight:900}.price-counter span{font-size:3.8cqw}.price-counter strong{font-size:7cqw}
-.visual-object.cta-button{right:7%;bottom:17%;padding:3% 5%;background:#111;color:#fff;border-radius:4cqw;font-size:4.2cqw;font-weight:900;display:flex;gap:1.5cqw;align-items:center}.cta-button b{font-size:6cqw;line-height:.7;color:var(--social-accent)}
+.visual-object.video-card{left:7%;top:43%;width:45%;height:22%;padding:4%;background:#fff;border:1px solid #111;border-radius:2cqw;color:#111}.viz-pixel-grid{position:absolute;inset:12% 10% 27%;background:repeating-linear-gradient(90deg,#dcecff 0 9%,#fff 9% 12%),repeating-linear-gradient(0deg,#2e8bff33 0 12%,transparent 12% 16%);border:2px solid #111}.viz-play{position:absolute;left:45%;top:30%;font-size:8cqw;color:#111}.video-card span{position:absolute;left:10%;bottom:7%;font-size:3.8cqw;font-weight:600}
+.visual-object.rating{left:7%;top:68%;width:43%;padding:4%;background:#fff;border:1px solid #111;border-radius:2cqw;color:#111}.viz-stars{font-size:5.2cqw;letter-spacing:.08em;color:var(--social-accent);text-shadow:1px 1px #111}.rating strong{display:block;font-size:5.2cqw}.rating span{font-size:3.5cqw;font-weight:600}
+.visual-object.price-counter{right:7%;top:63%;width:42%;padding:4%;background:var(--social-accent);color:#111;border-radius:2cqw;display:flex;align-items:center;justify-content:space-between;font-weight:600}.price-counter span{font-size:3.8cqw}.price-counter strong{font-size:7cqw}
+.visual-object.cta-button{right:7%;bottom:17%;padding:3% 5%;background:#111;color:#fff;border-radius:4cqw;font-size:4.2cqw;font-weight:600;display:flex;gap:1.5cqw;align-items:center}.cta-button b{font-size:6cqw;line-height:.7;color:var(--social-accent)}
 #raw.generated .titles,#raw.generated .graphics{top:100px;left:90px;right:90px;font-size:52px}
 #raw.generated .titles{color:#f7fffe}#raw.generated .titles span{background:#0e2639ec;border-top:5px solid #7de7cc;padding:.32em .65em}
 #raw.generated .graphics span{background:#0e2639e8;border-left:6px solid #7de7cc;padding:.3em .6em}
@@ -374,12 +377,19 @@ def render(d, quality="looks"):
         if p.get("style") == STYLE:
             mix_social_sound(out, p, spans, frames/FPS)
             shutil.copyfile(SOCIAL_CSS, out/SOCIAL_CSS.name)
+        fonts = out/"fonts"
+        fonts.mkdir()
+        for file in (FONT_CSS, FONT_FILE):
+            shutil.copyfile(file, fonts/file.name)
         for file in files:
             target = out/file
-            try:
-                os.link(d/file, target)
-            except OSError:
-                shutil.copyfile(d/file, target)
+            if file == ILLUSTRATION_FILE:
+                target.write_bytes(embed_illustration_font((d/file).read_bytes()))
+            else:
+                try:
+                    os.link(d/file, target)
+                except OSError:
+                    shutil.copyfile(d/file, target)
         shutil.copyfile(gsap, out/"gsap.min.js")
         (out/"index.html").write_text(composition(p, spans, frames), encoding="utf-8")
         run([*cli, "render", ".", "--fps", str(FPS), "--quality", quality, "--workers", "2",

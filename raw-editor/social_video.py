@@ -5,29 +5,29 @@ import re
 import textwrap
 import unicodedata
 
+from typography import FONT_LABEL
+
 TEMPLATE = json.loads((Path(__file__).resolve().parent / "templates/social-talking-head.json").read_text(encoding="utf-8"))
 STYLE = TEMPLATE["id"]
 KEEP_ORIGINAL = re.compile(r"\b(?:giu (?:nguyen )?(?:giong|tieng)(?: noi)? goc|giu (?:nguyen )?nguoi (?:that|dan) trong clip)\b")
 
 # Visual direction is chosen from the subject, then stored in project.json so
 # the same decision is used by the preview, renderer and later manual edits.
-# The fonts intentionally have local fallbacks: a customer can render offline
-# without downloading a web font.
 THEMES = {
-    "education": {"label": "Giáo dục", "accent": "#B8F36B", "paper": "#FFFDF2", "ink": "#15221D", "bg": "#172A2A", "titleFont": "Segoe UI", "motion": "rise", "transition": "fade", "caption": "pill"},
-    "food": {"label": "Ẩm thực", "accent": "#FFB36B", "paper": "#FFF6E9", "ink": "#3A2116", "bg": "#32241F", "titleFont": "Trebuchet MS", "motion": "pop", "transition": "slide", "caption": "pill"},
-    "finance": {"label": "Tài chính", "accent": "#74D6C4", "paper": "#F2FFFC", "ink": "#102A2B", "bg": "#10282A", "titleFont": "Tahoma", "motion": "slide", "transition": "wipe", "caption": "clean"},
-    "health": {"label": "Sức khỏe", "accent": "#A6E4D7", "paper": "#F3FFFC", "ink": "#163331", "bg": "#17302D", "titleFont": "Segoe UI", "motion": "rise", "transition": "fade", "caption": "clean"},
-    "real_estate": {"label": "Bất động sản", "accent": "#E9C77B", "paper": "#FFF9E9", "ink": "#2B2418", "bg": "#29231A", "titleFont": "Georgia", "motion": "slide", "transition": "wipe", "caption": "clean"},
-    "technology": {"label": "Công nghệ", "accent": "#7DE7FF", "paper": "#F0FBFF", "ink": "#102532", "bg": "#101C2B", "titleFont": "Tahoma", "motion": "pop", "transition": "slide", "caption": "clean"},
-    "beauty": {"label": "Làm đẹp", "accent": "#F1A9C7", "paper": "#FFF4F8", "ink": "#351E2B", "bg": "#30212B", "titleFont": "Georgia", "motion": "rise", "transition": "fade", "caption": "pill"},
-    "fitness": {"label": "Thể thao", "accent": "#F5E66C", "paper": "#FFFDE9", "ink": "#242315", "bg": "#252719", "titleFont": "Trebuchet MS", "motion": "pop", "transition": "slide", "caption": "pill"},
-    "general": {"label": "Chung", "accent": "#D9FF72", "paper": "#FFFEF6", "ink": "#111B24", "bg": "#101722", "titleFont": "Segoe UI", "motion": "slide", "transition": "fade", "caption": "pill"},
+    "education": {"label": "Giáo dục", "accent": "#B8F36B", "paper": "#FFFDF2", "ink": "#15221D", "bg": "#172A2A", "motion": "rise", "transition": "fade", "caption": "pill"},
+    "food": {"label": "Ẩm thực", "accent": "#FFB36B", "paper": "#FFF6E9", "ink": "#3A2116", "bg": "#32241F", "motion": "pop", "transition": "slide", "caption": "pill"},
+    "finance": {"label": "Tài chính", "accent": "#74D6C4", "paper": "#F2FFFC", "ink": "#102A2B", "bg": "#10282A", "motion": "slide", "transition": "wipe", "caption": "clean"},
+    "health": {"label": "Sức khỏe", "accent": "#A6E4D7", "paper": "#F3FFFC", "ink": "#163331", "bg": "#17302D", "motion": "rise", "transition": "fade", "caption": "clean"},
+    "real_estate": {"label": "Bất động sản", "accent": "#E9C77B", "paper": "#FFF9E9", "ink": "#2B2418", "bg": "#29231A", "motion": "slide", "transition": "wipe", "caption": "clean"},
+    "technology": {"label": "Công nghệ", "accent": "#7DE7FF", "paper": "#F0FBFF", "ink": "#102532", "bg": "#101C2B", "motion": "pop", "transition": "slide", "caption": "clean"},
+    "beauty": {"label": "Làm đẹp", "accent": "#F1A9C7", "paper": "#FFF4F8", "ink": "#351E2B", "bg": "#30212B", "motion": "rise", "transition": "fade", "caption": "pill"},
+    "fitness": {"label": "Thể thao", "accent": "#F5E66C", "paper": "#FFFDE9", "ink": "#242315", "bg": "#252719", "motion": "pop", "transition": "slide", "caption": "pill"},
+    "general": {"label": "Chung", "accent": "#D9FF72", "paper": "#FFFEF6", "ink": "#111B24", "bg": "#101722", "motion": "slide", "transition": "fade", "caption": "pill"},
 }
 
 # A clean commerce layout is deliberately a first-class theme.  It keeps the
 # presenter readable while leaving room for product cards and data visuals.
-THEMES["shop"] = {"label": "Shop tre em", "accent": "#2E8BFF", "paper": "#FFFFFF", "ink": "#111111", "bg": "#FFFFFF", "titleFont": "Segoe UI", "motion": "slide", "transition": "fade", "caption": "clean"}
+THEMES["shop"] = {"label": "Shop tre em", "accent": "#2E8BFF", "paper": "#FFFFFF", "ink": "#111111", "bg": "#FFFFFF", "motion": "slide", "transition": "fade", "caption": "clean"}
 
 THEME_KEYWORDS = {
     "real_estate": r"\b(?:bat dong san|nha dat|can ho|dat nen|mua nha)\b",
@@ -136,18 +136,13 @@ def visual_plan(brief="", visual=None):
     if not isinstance(key, str) or key not in THEMES or (key == "general" and detected != "general"):
         key = detected
     result = dict(THEMES[key])
-    result["id"] = key
+    result.update(id=key, titleFont=FONT_LABEL)
     for field, choices in (
-        ("titleFont", ("Segoe UI", "Georgia", "Trebuchet MS", "Tahoma")),
         ("transition", ("fade", "slide", "wipe")),
         ("motion", ("slide", "rise", "pop")),
     ):
         if raw.get(field) in choices:
             result[field] = raw[field]
-    named_font = re.search(r"\b(?:font|phong chu|kieu chu)\s+(segoe ui|georgia|trebuchet ms|tahoma)\b", text)
-    if named_font:
-        result["titleFont"] = next(f for f in ("Segoe UI", "Georgia", "Trebuchet MS", "Tahoma")
-                                   if f.lower() == named_font[1])
     explicit_hex = re.search(r"(?<!\w)#[a-f0-9]{6}\b", text)
     accent = explicit_hex[0] if explicit_hex else raw.get("accent")
     if (isinstance(accent, str) and re.fullmatch(r"#[0-9A-Fa-f]{6}", accent)
@@ -181,7 +176,7 @@ def script_text(title, lines, beats, visual, *, illustrated=False):
     transition = {"fade": "mờ dần", "slide": "trượt nhẹ", "wipe": "mở màn"}[visual["transition"]]
     motion = {"slide": "trượt nhẹ", "rise": "nâng lên", "pop": "bật nhẹ"}[visual["motion"]]
     text = [title, "", "Lời thoại:", *lines, "", f'Hình ảnh: {visual["sceneMood"]}',
-            f'Font: {visual["titleFont"]} / Segoe UI · Màu nhấn: {visual["accent"]} · Nền thẻ: {visual["bg"]}',
+            f'Font: {FONT_LABEL} · Màu nhấn: {visual["accent"]} · Nền thẻ: {visual["bg"]}',
             f"Chữ nhấn: {motion} · Chuyển cảnh: {transition}"]
     if beats:
         text.append("Nhịp chữ: " + "; ".join(f'Câu {int(i)+1}: {b["label"]}' for i, b in beats.items()))

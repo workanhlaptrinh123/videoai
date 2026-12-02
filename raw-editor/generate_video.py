@@ -157,7 +157,7 @@ def plan(key, brief, seconds, has_clip):
         'with keys title (Vietnamese headline, max 46 chars), portrait (English, max 550 chars), lines (Vietnamese speech, array of strings), '
         'beats (at most 5 objects with line, a 1-based index into lines, label, a 2–6 word Vietnamese on-screen key phrase, and role: "point" or "takeaway"), '
         'and visual (theme: education/food/finance/health/real_estate/technology/beauty/fitness/shop/general; '
-        'titleFont: Segoe UI/Georgia/Trebuchet MS/Tahoma; accent: #RRGGBB or omitted; motion: slide/rise/pop; '
+        'accent: #RRGGBB or omitted; motion: slide/rise/pop; '
         'transition: fade/slide/wipe; closing: overlay/card; sceneMood: Vietnamese max 80 chars explaining the look; '
         'insertLine: 1-based middle line for the illustration, or null; insertIdea: a concrete Vietnamese shot, max 140 chars; '
         'illustration: an object with title (max 55 chars) and items (2–3 short Vietnamese labels, max 46 chars each, showing a specific process, contrast or example for that middle line)). '

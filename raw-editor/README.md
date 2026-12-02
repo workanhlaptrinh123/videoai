@@ -146,10 +146,11 @@ và chuyển động đầu. Ditto không tạo cử chỉ tay hay chuyển đ�
 
 ## Dùng bộ khung cho nhiều chủ đề
 
-Với video tạo từ mô tả, Codex chọn lời thoại, font có sẵn trên máy, màu nhấn
-đủ tương phản, kiểu chữ xuất hiện, chuyển cảnh và điểm chèn tư liệu theo đề tài.
-Ví dụ, clip pha chế có thể dùng cam ấm và chữ bật nhẹ, còn clip giới thiệu căn hộ
-có thể dùng font Georgia, nhấn vàng và chuyển cảnh mở màn. Chọn **Tải kịch bản
+Với video tạo từ mô tả, Codex chọn lời thoại, màu nhấn đủ tương phản, kiểu
+chữ xuất hiện, chuyển cảnh và điểm chèn tư liệu theo đề tài. Phụ đề, tiêu đề
+và đồ họa dùng **Be Vietnam Pro SemiBold** đi kèm app. Ví dụ, clip pha chế
+có thể dùng cam ấm và chữ bật nhẹ, còn clip giới thiệu căn hộ có thể nhấn vàng
+và dùng chuyển cảnh mở màn. Chọn **Tải kịch bản
 dựng** trong dự án để lấy lời thoại và kế hoạch hình ảnh. Nút **Tải project.json**
 lưu cả kiểu dựng đã áp dụng để sửa tiếp.
 Ảnh chân dung, giọng đọc và video khẩu hình Ditto đã tạo được cache cục bộ

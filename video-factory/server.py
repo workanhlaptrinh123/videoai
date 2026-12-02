@@ -15,6 +15,8 @@ from datetime import datetime
 
 PORT = int(os.environ.get("PORT", 8091))
 BASE_DIR = Path(__file__).resolve().parent
+FONTS = {f"/fonts/{name}": BASE_DIR.parent / "assets" / "fonts" / name
+         for name in ("be-vietnam-pro.css", "BeVietnamPro-SemiBold.ttf")}
 
 def get_video_list():
     videos = []
@@ -68,9 +70,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Nhà Máy Sản Xuất Video · Studio Gallery</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/fonts/be-vietnam-pro.css">
   <style>
     :root {
       --bg: #090d16;
@@ -84,7 +84,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: "Be Vietnam Pro", Arial, sans-serif;
+      font-weight: 600;
+      font-synthesis: none;
       background: var(--bg);
       color: var(--text);
       min-height: 100vh;
@@ -118,7 +120,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       place-items: center;
       font-size: 20px;
     }
-    .brand-title h1 { font-size: 18px; font-weight: 700; }
+    .brand-title h1 { font-size: 18px; font-weight: 600; }
     .brand-title p { font-size: 12px; color: var(--text-muted); }
     .stats-badge {
       background: rgba(56, 189, 248, 0.1);
@@ -317,7 +319,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 <div class="container">
   <div class="hero">
     <div>
-      <h2 style="font-size: 20px; font-weight: 700; margin-bottom: 6px;">Kho Video Đã Xuất Bản</h2>
+      <h2 style="font-size: 20px; font-weight: 600; margin-bottom: 6px;">Kho Video Đã Xuất Bản</h2>
       <p style="font-size: 14px; color: var(--text-muted);">Tự động đồng bộ các video tạo bởi Telegram Bot, HyperFrames và Pexels.</p>
     </div>
     <div class="search-box">
@@ -415,6 +417,10 @@ class VideoServerHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
+
+        if path in FONTS:
+            self.serve_file(FONTS[path], parsed.query)
+            return
 
         if path == "/health" or path == "/health/":
             self.send_response(200)

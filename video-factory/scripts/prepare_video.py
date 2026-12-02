@@ -21,6 +21,7 @@ from pathlib import Path
 
 from production_cache import Cache, ROOT, copy_asset, sha
 from fetch_pexels_video import load_env_api_key, search_pexels_videos
+from video_font import FONT_ASSETS, write_video_css
 
 sys.path.insert(0, str(ROOT.parent / "tools" / "production"))
 from aid_workflow import validate_content
@@ -419,14 +420,11 @@ def captions(path):
 
 
 def composition(script, folder, sources, receipts):
-    assets = ROOT / "assets"
     branding = json.loads((ROOT / "branding/default-logo.json").read_text())
     logo = ROOT / branding["asset"]
     if branding.get("enabled", True) and sha(logo) != branding["asset_sha256"]:
         raise ValueError("Default branding logo hash mismatch")
     for source, name in [(logo, "logo.png"),
-                         (assets / "fonts/BeVietnamPro-Regular.ttf", "regular.ttf"),
-                         (assets / "fonts/BeVietnamPro-Bold.ttf", "bold.ttf"),
                          (ROOT / "templates/fast-reel/gsap.min.js", "gsap.min.js")]:
         if name != "logo.png" or branding.get("enabled", True):
             copy_asset(source, folder / "assets" / name)
@@ -462,13 +460,13 @@ def composition(script, folder, sources, receipts):
     if not branding.get("enabled", True):
         rendered = re.sub(r'<img id="logo"[^>]*>', "", rendered)
     (folder / "index.html").write_text(rendered, encoding="utf-8")
-    copy_asset(ROOT / "templates/fast-reel/styles.css", folder / "styles.css")
+    write_video_css(folder, (ROOT / "templates/fast-reel/styles.css").read_text(encoding="utf-8-sig"))
     placement = branding["placement"]
     with (folder / "styles.css").open("a") as css:
         css.write("\n.logo{left:%spx;top:%spx;width:%spx;height:auto;object-fit:contain}\n" %
                   (placement["left_px"], placement["top_px"], placement["width_px"]))
         css.write("\n.image-credit{position:absolute;left:80px;right:80px;bottom:80px;margin:0;font-size:28px;"
-                  "line-height:1.35;font-weight:400;text-align:center;color:#fff;"
+                  "line-height:1.35;text-align:center;color:#fff;"
                   "text-shadow:0 2px 8px rgba(0,0,0,.85);z-index:6;opacity:.92}\n")
     copy_asset(ROOT / "package.json", folder / "package.json")
 
@@ -538,7 +536,7 @@ def _prepare(script_path, workers=3):
         (output / "transcript.txt").write_text("\n".join(s["voice"] for s in script["scenes"]), encoding="utf-8")
         (folder / "prep-state.json").write_text(json.dumps({"state": "READY"}))
         names = ["index.html", "styles.css", "package.json", "visual-script.json", "prep-state.json",
-                 "assets/logo.png", "assets/regular.ttf", "assets/bold.ttf", "assets/gsap.min.js"]
+                 "assets/logo.png", "assets/gsap.min.js", *FONT_ASSETS]
         if not json.loads((ROOT / "branding/default-logo.json").read_text()).get("enabled", True):
             names.remove("assets/logo.png")
         names += [f"input/{kind}-{i}.{ext}" for i in range(1, len(sources) + 1)

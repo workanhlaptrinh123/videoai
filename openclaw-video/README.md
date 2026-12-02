@@ -15,7 +15,7 @@ dựng video, bot tự đưa vào nhánh người dẫn ảo; ví dụ: `Hướn
 người dẫn ảo… bảng S–M–L… phụ đề… chuyển cảnh…`.
 
 Nếu muốn lấy kịch bản trước, nhắn `Viết kịch bản video 20 giây về cách tự học`.
-Bot gửi lời đọc, font, bảng màu, nhịp chữ, kiểu chuyển cảnh và cảnh trám gợi ý.
+Bot gửi lời đọc, bảng màu, nhịp chữ, kiểu chuyển cảnh và cảnh trám gợi ý.
 Nhắn `Dựng video theo kịch bản này` để dựng từ bản gần nhất với cùng lời và
 phong cách. Có thể gửi ảnh người dẫn hoặc clip minh họa trước bước dựng; bot
 chỉ chèn tư liệu phù hợp do anh gửi, không tải clip theo gợi ý.

@@ -22,13 +22,18 @@ import avatar
 import generate_video
 from renderer import render, SOCIAL_CSS
 from social_video import script_text, use_original
+from typography import FONT_CSS, FONT_FILE, ILLUSTRATION_FILE, embed_illustration_font
 
 TASKS = {}
 LOCK = RLock()
 POOL = ThreadPoolExecutor(max_workers=1)
 STORYBOARD_POOL = ThreadPoolExecutor(max_workers=1)
 STORYBOARDS = edit.HERE / "storyboards"
-STATIC = {"": "index.html", "editor.js": "editor.js", "style.css": "style.css", SOCIAL_CSS.name: SOCIAL_CSS}
+STATIC = {
+    "": "index.html", "editor.js": "editor.js", "style.css": "style.css",
+    SOCIAL_CSS.name: SOCIAL_CSS,
+    **{f"fonts/{file.name}": file for file in (FONT_CSS, FONT_FILE)},
+}
 
 
 def create(name, receive):
@@ -185,8 +190,8 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def serve(self, file):
-        size = file.stat().st_size
+    def serve(self, file, data=None):
+        size = len(data) if data is not None else file.stat().st_size
         a, b = 0, size - 1
         val = self.headers.get("Range")
         if val:
@@ -213,6 +218,9 @@ class Handler(BaseHTTPRequestHandler):
         if val:
             self.send_header("Content-Range", f"bytes {a}-{b}/{size}")
         self.end_headers()
+        if data is not None:
+            self.wfile.write(data[a:b+1])
+            return
         with file.open("rb") as f:
             f.seek(a)
             remain = b-a+1
@@ -295,6 +303,8 @@ class Handler(BaseHTTPRequestHandler):
                 allowed = {"source.mp4", "export.mp4", "Kich-ban-dung.txt",
                            *(f for x in edit.load(d)["assets"] for f in (x["file"], x.get("matte")) if f)}
                 if fn in allowed and (d/fn).is_file():
+                    if fn == ILLUSTRATION_FILE:
+                        return self.serve(d/fn, embed_illustration_font((d/fn).read_bytes()))
                     return self.serve(d/fn)
             if len(parts) == 4 and write:
                 action = parts[3]

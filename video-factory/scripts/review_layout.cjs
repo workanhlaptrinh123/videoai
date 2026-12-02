@@ -16,7 +16,10 @@ async function main() {
     const page = await browser.newPage();
     await page.setViewport({width: 1080, height: 1920, deviceScaleFactor: 1});
     await page.goto(pathToFileURL(path.join(workspace, 'index.html')).href, {waitUntil: 'load'});
-    await page.evaluate(() => document.fonts.ready);
+    const fontsLoaded = await page.evaluate(async () => {
+      const faces = await document.fonts.load('600 24px "Be Vietnam Pro"', 'Tiếng Việt');
+      return faces.length > 0 && faces.every(face => face.status === 'loaded');
+    });
     const times = script.scenes.map(s => s.start + Math.min(1.5, (s.end - s.start) / 2));
     const subtitles = await page.evaluate(() => [...document.querySelectorAll('.subtitle')]
       .map(el => Number(el.dataset.start) + Number(el.dataset.duration) / 2));
@@ -52,11 +55,11 @@ async function main() {
             overflow: el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1}));
         const logo = document.querySelector('#logo');
         return {time, logo: logo ? rect(logo) : null, logoLoaded: !!logo && logo.complete && logo.naturalWidth > 0,
-          fontsLoaded: document.fonts.check('700 82px BeVietnam'), text};
+          text};
       }, time);
       const image = path.join(output, `layout-${String(i).padStart(3, '0')}.png`);
       await page.screenshot({path: image});
-      frames.push({...data, image});
+      frames.push({...data, fontsLoaded, image});
     }
     fs.writeFileSync(path.join(output, 'layout.json'), JSON.stringify({frames}, null, 2));
   } finally { await browser.close(); }

@@ -54,7 +54,7 @@ function apply(r) {
   frame.classList.toggle("generated", p.generated === true);
   frame.classList.toggle("social", p.style === "social-talking-head");
   const theme = p.theme || {};
-  for (const [name, key] of [["accent","accent"],["ink","ink"],["paper","paper"],["bg","bg"],["font","titleFont"]]) {
+  for (const [name, key] of [["accent","accent"],["ink","ink"],["paper","paper"],["bg","bg"]]) {
     if (theme[key]) frame.style.setProperty("--social-" + name, theme[key]);
     else frame.style.removeProperty("--social-" + name);
   }
