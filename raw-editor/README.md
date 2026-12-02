@@ -97,13 +97,12 @@ Có thể mở **Dùng ảnh hoặc kịch bản có sẵn** ngay trong Trợ l�
   Ghi `người dẫn nam` hoặc `người dẫn nữ` để chọn hình và giọng tương ứng.
   Nếu muốn chọn riêng giọng, ghi `giọng nam` hoặc `giọng nữ` trong mô tả.
   Khi gửi ảnh của anh, ghi rõ giọng muốn dùng; trình dựng không đoán giọng từ ảnh.
-- Bộ khung `social-talking-head` áp dụng tự động: mở bằng một cụm chữ lớn,
-  giữ một góc máy đủ lâu, đổi cận mượt ở đầu ý, bật chữ nhấn theo từ khóa và
-  chốt khi lời thoại có câu kết phù hợp. Kế hoạch cảnh được lưu thêm trong
-  `project.json` để editor hoặc agent bám cùng một đồng hồ lời thoại. Phụ đề
-  của video quay thô sáng theo từng từ nhờ timestamp transcript.
-  Cảnh quay đính kèm mặc định xuất hiện trong ô minh họa để vẫn thấy người dẫn.
-  Ghi `cảnh trám toàn màn hình` nếu muốn dùng cả khung ở đoạn đó; giọng và phụ đề vẫn chạy.
+- Mặc định video tạo bằng MC ảo dùng bố cục **MC mở đầu → cảnh minh họa toàn
+  khung → MC chốt**. Lời dẫn và phụ đề chạy qua cả cảnh minh họa. Cảnh quay
+  đính kèm được ưu tiên, hoặc trình dựng tự vẽ đồ họa theo lời dẫn tại máy.
+  Kế hoạch và cảnh minh họa được lưu trong dự án, có thể sửa ở mục **Cảnh trám**.
+  Ghi `cảnh minh họa trong ô` nếu muốn hiện cảnh quay đính kèm ở góc,
+  hoặc `không cảnh minh họa` nếu muốn chỉ hiện MC.
   Có thể ghi `nhịp nhẹ`, `không zoom`, `không chữ nhấn` hoặc `không tiếng hiệu ứng`.
 - Muốn giữ cử chỉ và giọng trong clip, nhập clip để editor tự dựng. Trên
   Telegram, gửi clip với chú thích `Video thô` rồi nhắn `Dựng clip này, giữ giọng gốc`.
@@ -149,7 +148,7 @@ Với video tạo từ mô tả, Codex chọn lời thoại, font có sẵn trê
 Ví dụ, clip pha chế có thể dùng cam ấm và chữ bật nhẹ, còn clip giới thiệu căn hộ
 có thể dùng font Georgia, nhấn vàng và chuyển cảnh mở màn. Chọn **Tải kịch bản
 dựng** trong dự án để lấy lời thoại và kế hoạch hình ảnh. Nút **Tải project.json**
-lưu cả kiểu dựng đã áp dụng để sửa tiếp. Cảnh trám gợi ý cần có clip anh gửi.
+lưu cả kiểu dựng đã áp dụng để sửa tiếp.
 Ảnh chân dung, giọng đọc và video khẩu hình Ditto đã tạo được cache cục bộ
 theo nội dung ở `%LOCALAPPDATA%\PhongBanAI\cache`, nên lần tạo lại cùng người
 dẫn và cùng lời thoại không phải chạy lại bước Ditto mất vài phút. Xóa thư mục
@@ -160,8 +159,8 @@ Nhập chủ đề, thời lượng và điều người xem nên nhớ. Nếu l
 hàng, thêm các thông tin được phép công bố. Có thể gửi một clip minh họa đúng
 ngành. Logo, màu thương hiệu, video quay của công ty và nhạc anh có quyền sử
 dụng là tư liệu tùy chọn để phát triển bộ nhận diện; không cần để tạo ngay.
-Khi thiếu cảnh quay minh họa, bản dựng dùng người dẫn và chữ, không tự tải
-video ở ngoài. Hiệu ứng âm thanh ngắn được tổng hợp trên máy.
+Khi thiếu cảnh quay minh họa, bản dựng dùng đồ họa tạo tại máy. Bước này
+không cần API bổ sung. Hiệu ứng âm thanh ngắn cũng được tổng hợp trên máy.
 
 Quy tắc dựng nằm trong [cấu hình nhịp](templates/social-talking-head.json)
 và [kiểu chữ/bố cục](templates/social-talking-head.css). Công cụ dựng dùng

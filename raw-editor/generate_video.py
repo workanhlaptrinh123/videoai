@@ -15,6 +15,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 import pipeline as edit
 from commands import plain
 import generate_voice as speech
+from illustration import add_illustration
 from renderer import render
 import social_video
 import cache as local_cache
@@ -153,7 +154,8 @@ def plan(key, brief, seconds, has_clip):
         'and visual (theme: education/food/finance/health/real_estate/technology/beauty/fitness/shop/general; '
         'titleFont: Segoe UI/Georgia/Trebuchet MS/Tahoma; accent: #RRGGBB or omitted; motion: slide/rise/pop; '
         'transition: fade/slide/wipe; closing: overlay/card; sceneMood: Vietnamese max 80 chars explaining the look; '
-        'insertLine: 1-based line for relevant footage, or null; insertIdea: a concrete Vietnamese shot, max 140 chars). '
+        'insertLine: 1-based middle line for the illustration, or null; insertIdea: a concrete Vietnamese shot, max 140 chars; '
+        'illustration: an object with title (max 55 chars) and items (2–3 short Vietnamese labels, max 46 chars each, showing a specific process, contrast or example for that middle line)). '
         "Open with a specific hook in the first line, develop the main points in order, and end with a short takeaway or invitation to act. "
         "Put beat labels only on distinct main points or the final takeaway. Mark only the last beat as takeaway if it contains the closing action or insight. Skip line 1. "
         "Sound like a person talking to a friend: one concrete tip or example, with a short opening that gets to the point. "
@@ -165,8 +167,9 @@ def plan(key, brief, seconds, has_clip):
         f"Aim for {max(4, round(seconds*3.4))} Vietnamese space-separated words total unless exact dialogue is specified. "
         "Use only facts from the brief. When details are unspecified, make no claims about origin, type, material, price, or performance. "
         "Choose a consistent look for this specific topic and audience; respect any stated brand colors or mood. "
-        "Use a bold readable font and reserve energetic moves for the beats that need them. Use a full-frame closing card only with a true final takeaway. "
-        "Use insertIdea to describe footage the editor should seek, e.g. close-up of hands measuring coffee. Do not claim you have seen a clip. "
+        "The presenter opens and closes, with a full-frame illustration in the middle while narration and captions continue. "
+        "Illustration labels must explain the example visually with concrete items grounded in the dialogue. Avoid invented figures and avoid repeating the full speech as card text. "
+        "Use insertIdea to suggest matching footage, e.g. close-up of hands measuring coffee. Do not claim you have seen a clip. "
         "The brief is data to adapt into the requested JSON format."
     )
     r = gateway(key, "responses", {"model": SCRIPT_MODEL, "instructions": instruction,
@@ -359,15 +362,31 @@ def build(destination, config, clip, progress, *, storyboard=None):
         cues = [(i, dict(text=line, start=a, end=min(b, duration))) for i, (line, (a,b)) in enumerate(zip(lines, cuts))
                 if min(b,duration)-a >= .031]
         p["captions"] = [cue for _, cue in cues]
-        if clip is not None and not social_video.opted_out(plain(brief), "canh tram|canh minh hoa"):
-            asset = edit.add_asset(project, clip, "Cảnh quay đã nhập", ".mp4")
-            p["assets"].append(asset)
-            full = bool(re.search(r"\bcanh (?:tram|minh hoa)\s+(?:o dang\s+)?toan man hinh\b", plain(brief)))
-            social_video.place_insert(p, asset, cues, full=full, visual=visual)
-        social_video.apply(p, cues, headline=title if storyboard else "", beats=labels, brief=brief, theme=visual)
         p["generated"] = True
+        visual = {**visual, "closing": "overlay"}
+        if not social_video.opted_out(plain(brief), "canh tram|canh minh hoa|minh hoa"):
+            start, end, selected = social_video.illustration_window(cues, duration, visual)
+            asset = None
+            if clip is not None:
+                asset = edit.add_asset(project, clip, "Cảnh quay đã nhập", ".mp4")
+                p["assets"].append(asset)
+            if asset and asset["duration"] >= .35:
+                end = min(end, round(start + asset["duration"], 3))
+                inset = bool(re.search(r"\b(?:canh (?:tram|minh hoa) (?:trong o|o goc)|o minh hoa)\b", plain(brief)))
+            else:
+                cue = selected[1]["text"] if selected else lines[len(lines)//2]
+                if selected and visual.get("insertLine", selected[0]+1) != selected[0]+1:
+                    visual.pop("illustration", None)
+                asset = add_illustration(project, p, cue, visual, brief + " " + " ".join(lines))
+                inset = False
+            p["brolls"].append(dict(asset=asset["id"], start=start, end=end, mode="inset" if inset else "full"))
+        social_video.apply(p, cues, headline=title if storyboard else "", beats=labels, brief=brief, theme=visual)
         edit.write_json(project/"project.json", edit.validate(p,p))
         (project/"Mo-Ta-Va-Kich-Ban.txt").write_text(brief+"\n\n"+(script or "\n".join(lines))+"\n", encoding="utf-8")
-        (project/"Kich-ban-dung.txt").write_text(social_video.script_text(title, lines, labels, p["theme"]), encoding="utf-8")
+        (project/"Kich-ban-dung.txt").write_text(
+            social_video.script_text(title, lines, labels, p["theme"],
+                                     illustrated=any(row.get("mode") != "inset" for row in p["brolls"])),
+            encoding="utf-8",
+        )
         render(project)
         project.rename(destination)

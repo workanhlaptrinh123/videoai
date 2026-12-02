@@ -160,6 +160,12 @@ def visual_plan(brief="", visual=None):
         result["transition"] = {"mo man": "wipe", "mo dan": "fade", "truot nhe": "slide"}[explicit_transition[1]]
     result["sceneMood"] = direction_label(raw.get("sceneMood"), 80) or result["label"]
     result["insertIdea"] = direction_label(raw.get("insertIdea"), 140)
+    illustration = raw.get("illustration")
+    if isinstance(illustration, dict) and isinstance(illustration.get("items"), list):
+        title = direction_label(illustration.get("title"), 55)
+        items = [direction_label(item, 46) for item in illustration["items"][:3]]
+        if title and len(items) >= 2 and all(items):
+            result["illustration"] = dict(title=title, items=items)
     result["objects"] = requested_visual_objects(brief, raw)
     line = raw.get("insertLine")
     if type(line) is int and 1 <= line <= 45:
@@ -171,7 +177,7 @@ def visual_plan(brief="", visual=None):
     return result
 
 
-def script_text(title, lines, beats, visual):
+def script_text(title, lines, beats, visual, *, illustrated=False):
     transition = {"fade": "mờ dần", "slide": "trượt nhẹ", "wipe": "mở màn"}[visual["transition"]]
     motion = {"slide": "trượt nhẹ", "rise": "nâng lên", "pop": "bật nhẹ"}[visual["motion"]]
     text = [title, "", "Lời thoại:", *lines, "", f'Hình ảnh: {visual["sceneMood"]}',
@@ -181,13 +187,15 @@ def script_text(title, lines, beats, visual):
         text.append("Nhịp chữ: " + "; ".join(f'Câu {int(i)+1}: {b["label"]}' for i, b in beats.items()))
     if visual["closing"] == "card":
         text.append("Câu chốt: có thể dùng thẻ toàn màn hình.")
-    if visual["insertIdea"]:
+    if illustrated:
+        text.append("Bố cục: MC ảo mở đầu, xen cảnh minh họa, rồi MC ảo chốt. Giọng và phụ đề chạy xuyên suốt.")
+    elif visual["insertIdea"]:
         where = f' ở câu {visual["insertLine"]}' if "insertLine" in visual else ""
         text.append(f'Cảnh trám gợi ý{where}: {visual["insertIdea"]} (cần tư liệu).')
     return "\n".join(text) + "\n"
 
 
-def scene_plan(cues, beats, visual, duration):
+def scene_plan(cues, beats, visual, duration, brolls=()):
     """Describe the visual rhythm on the same clock as the generated voice."""
     plan = []
     for index, cue in cues:
@@ -201,7 +209,10 @@ def scene_plan(cues, beats, visual, duration):
             "end": round(min(duration, cue["end"]), 3),
             "role": role,
             "text": cue["text"],
-            "visual": "presenter",
+            "visual": "illustration" if any(
+                row.get("mode") != "inset" and row["start"] < cue["end"] and row["end"] > cue["start"]
+                for row in brolls
+            ) else "presenter",
             "transition": visual["transition"],
             "motion": visual["motion"],
         })
@@ -268,11 +279,13 @@ def apply(project, cues, *, headline="", beats=None, brief="", theme=None):
     project["style"] = STYLE
     project["socialSound"] = not calm and not opted_out(brief, "sfx|tieng hieu ung|hieu ung am thanh")
     duration = project["source"]["duration"]
-    project["scenePlan"] = scene_plan(cues, beats or {}, project["theme"], duration)
+    illustrated = [row for row in project["brolls"] if row.get("mode") != "inset"] if project.get("generated") else []
+    project["scenePlan"] = scene_plan(cues, beats or {}, project["theme"], duration, illustrated)
     project["visualObjects"] = object_rows(cues, project["theme"], duration)
     kept = [row for row in project["segments"] if row["keep"]]
     start = max(kept[0]["start"], cues[0][1]["start"])
-    intro_end = min(duration, round(start+cfg["hookSeconds"], 3))
+    intro_end = min(duration, round(start+cfg["hookSeconds"], 3),
+                    min((row["start"] for row in illustrated), default=duration))
     opening = label(headline or cues[0][1]["text"])
     project["titles"] = ([dict(start=start, end=intro_end, text=opening)]
                          if opening and not no_text and intro_end-start >= .1 else [])
@@ -325,6 +338,11 @@ def apply(project, cues, *, headline="", beats=None, brief="", theme=None):
                 # staying on screen until the video ends.
                 natural_end = max(at+1.4, min(at+hold, cue_end+.45))
                 end = min(duration, round(natural_end, 3), next_at)
+            if any(row["start"] <= at < row["end"] for row in illustrated):
+                continue
+            end = min(end, min((row["start"] for row in illustrated if row["start"] > at), default=duration))
+            if end-at < .1:
+                continue
             card = takeaway and project["theme"]["closing"] == "card" and end-at >= 1.25 and not any(
                 row["start"] < end and row["end"] > at for row in project["brolls"])
             project["graphics"].append(dict(start=at, end=end, text=text,
@@ -345,19 +363,20 @@ def apply(project, cues, *, headline="", beats=None, brief="", theme=None):
             last = at
 
 
-def place_insert(project, asset, cues, *, full=False, visual=None):
-    duration = project["source"]["duration"]
+def illustration_window(cues, duration, visual):
+    """Reserve the opening and close for the presenter, including short scripts."""
     config = TEMPLATE["broll"]
-    length = min(asset["duration"] if asset["kind"] == "video" else duration,
-                 duration*config["maxShare"], config["maxSeconds"])
-    if length < .35:
-        return
+    edge = min(2, duration*.22)
+    limit = duration-edge
+    if len(cues) >= 3 and cues[-1][1]["start"] >= duration*.52:
+        limit = min(limit, cues[-1][1]["start"])
+    length = min(duration*config["maxShare"], config["maxSeconds"], limit-edge)
     middle = (duration-length)/2
-    candidates = [cue["start"] for _, cue in cues
-                  if duration*.29 <= cue["start"] <= duration*.61 and duration-cue["start"]-length >= 1.1]
-    planned = (visual or {}).get("insertLine")
-    target = next((cue["start"] for i, cue in cues
-                   if i+1 == planned and .8 <= cue["start"] <= duration-length-.5), None)
-    start = round(target if target is not None else min(candidates, key=lambda t: abs(t-middle), default=middle), 3)
-    project["brolls"].append(dict(asset=asset["id"], start=start, end=min(duration, round(start+length, 3)),
-                                  mode="full" if full else "inset"))
+    candidates = [(i, cue) for i, cue in cues[1:-1] if edge <= cue["start"] <= limit-min(1.1, length)]
+    target = min(candidates, key=lambda row: (row[0]+1 != visual.get("insertLine"),
+                                              abs(row[1]["start"]-middle)), default=None)
+    start = target[1]["start"] if target else max(edge, min(middle, limit-length))
+    end = min(limit, start+length)
+    selected = target or max(cues, key=lambda row: min(end, row[1]["end"])-max(start, row[1]["start"]),
+                             default=None)
+    return round(start, 3), round(end, 3), selected
