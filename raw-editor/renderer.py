@@ -55,7 +55,11 @@ def graph_args(ffmpeg, out, name, graph):
 
 def materialize(d, out, spans, *, clean=False, copy_video=False):
     ffmpeg = tool("ffmpeg")
-    cleanup = "highpass=f=80,lowpass=f=14000,afftdn=nr=12:nf=-35:tn=1,acompressor=threshold=-22dB:ratio=2.5:attack=5:release=150:makeup=1.4" if clean else "anull"
+    cleanup = (
+        "highpass=f=80,lowpass=f=14000,afftdn=nr=12:nf=-35:tn=1,"
+        "equalizer=f=3100:width_type=q:width=1.1:g=2.0,"
+        "acompressor=threshold=-21dB:ratio=2.5:attack=5:release=150:makeup=1.4"
+    ) if clean else "anull"
     if copy_video:
         seconds = spans[0][1] / FPS
         run([ffmpeg, "-y", "-v", "error", "-nostdin", "-i", str(d/"source.mp4"),
@@ -68,7 +72,6 @@ def materialize(d, out, spans, *, clean=False, copy_video=False):
     count = len(spans)
     filters = []
     if clean:
-        cleanup = "highpass=f=80,lowpass=f=14000,afftdn=nr=12:nf=-35:tn=1,acompressor=threshold=-22dB:ratio=2.5:attack=5:release=150:makeup=1.4"
         tracks = "".join(f"[original{i}]" for i in range(count))
         filters.append(f"[0:a]{cleanup},asplit={count}{tracks}" if count>1 else f"[0:a]{cleanup}{tracks}")
     for i, (a, b, _) in enumerate(spans):
@@ -133,12 +136,11 @@ def sound_hits(p, spans):
 
 
 def mix_social_sound(out, p, spans, duration):
-    # Produce subtle sounds locally so distribution does not rely on a stock
-    # library or a download. Peak limiting preserves headroom for the voice.
+    # Produce subtle SFX + warm Studio ambient BGM with voice-headroom ducking locally.
     rate = 48000
     hits = sound_hits(p, spans) if p.get("socialSound") else []
     tail = min(duration, hits[-1][0]+.26) if hits else .04
-    track = array("h", [0]) * round(tail * rate)
+    track = array("h", [0]) * max(1, round(tail * rate))
     rng = random.Random(8)
     for at, kind in hits:
         seconds = .26 if kind == "whoosh" else .12
@@ -157,18 +159,39 @@ def mix_social_sound(out, p, spans, duration):
         wav.setparams((1, 2, rate, 0, "NONE", "not compressed"))
         wav.writeframes(track.tobytes())
     volume = TEMPLATE["sound"]["volume"]
-    run([tool("ffmpeg"), "-v", "error", "-nostdin", "-i", "voice.wav", "-i", "sfx.wav",
-         "-filter_complex", f"[0:a]loudnorm=I=-16:TP=-1.5:LRA=7,aresample=48000[voice];"
-         f"[1:a]aformat=channel_layouts=stereo,volume={volume}[sfx];"
-         "[voice][sfx]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.84:latency=true[out]",
-         "-map", "[out]", "-ar", str(rate), "-ac", "2", "-c:a", "pcm_s16le", "social.wav"], cwd=out)
+    use_bgm = p.get("socialBgm") is not False and duration >= 2.5
+    if use_bgm:
+        dur_s = max(2.5, float(duration))
+        fade_out_st = max(0.2, dur_s - 0.9)
+        bgm_fc = (
+            f"sine=frequency=196:sample_rate={rate}:duration={dur_s:.3f}[s1];"
+            f"sine=frequency=246.94:sample_rate={rate}:duration={dur_s:.3f}[s2];"
+            f"sine=frequency=293.66:sample_rate={rate}:duration={dur_s:.3f}[s3];"
+            f"sine=frequency=369.99:sample_rate={rate}:duration={dur_s:.3f}[s4];"
+            "[s1][s2][s3][s4]amix=inputs=4:duration=first:normalize=0,"
+            "lowpass=f=500,tremolo=f=0.32:d=0.20,volume=0.075,"
+            f"afade=t=in:st=0:d=0.45,afade=t=out:st={fade_out_st:.3f}:d=0.85,"
+            "aformat=channel_layouts=stereo[bgm];"
+            f"[0:a]loudnorm=I=-16:TP=-1.5:LRA=7,aresample={rate}[voice];"
+            f"[1:a]aformat=channel_layouts=stereo,volume={volume}[sfx];"
+            "[voice][sfx][bgm]amix=inputs=3:duration=first:normalize=0,alimiter=limit=0.88:latency=true[out]"
+        )
+        run([tool("ffmpeg"), "-v", "error", "-nostdin", "-i", "voice.wav", "-i", "sfx.wav",
+             "-filter_complex", bgm_fc,
+             "-map", "[out]", "-ar", str(rate), "-ac", "2", "-c:a", "pcm_s16le", "social.wav"], cwd=out)
+    else:
+        run([tool("ffmpeg"), "-v", "error", "-nostdin", "-i", "voice.wav", "-i", "sfx.wav",
+             "-filter_complex", f"[0:a]loudnorm=I=-16:TP=-1.5:LRA=7,aresample=48000[voice];"
+             f"[1:a]aformat=channel_layouts=stereo,volume={volume}[sfx];"
+             "[voice][sfx]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.84:latency=true[out]",
+             "-map", "[out]", "-ar", str(rate), "-ac", "2", "-c:a", "pcm_s16le", "social.wav"], cwd=out)
     (out/"social.wav").replace(out/"voice.wav")
 
 
 def scene_motion(selector, start, duration, offset, transition, *, ends=True):
-    edge = min(.28, duration/4)
+    edge = min(.16, duration/5)
     hidden = {"wipe": 'clipPath:"inset(0% 100% 0% 0%)"',
-              "slide": 'xPercent:8,opacity:0'}.get(transition, "opacity:0")
+              "slide": 'xPercent:6,opacity:0'}.get(transition, "opacity:0")
     shown = {"wipe": 'clipPath:"inset(0% 0% 0% 0%)"',
              "slide": 'xPercent:0,opacity:1'}.get(transition, "opacity:1")
     tween = f'duration:{edge:.6f},ease:"sine.inOut",immediateRender:false'
@@ -218,6 +241,13 @@ def composition(p, spans, frames):
     parts = [f'<video id="speaker" class="clip" muted playsinline src="video.mp4" data-start="0" data-duration="{dur:.6f}" data-track-index="0"></video>',
              f'<audio id="voice" class="clip" src="voice.wav" data-start="0" data-duration="{dur:.6f}" data-track-index="1"></audio>']
     moves = [f'tl.to({{}},{{duration:{dur:.6f}}},0);']
+    if social:
+        parts.extend([
+            '<div class="scrim-top"></div>',
+            '<div class="scrim-bottom"></div>',
+            '<div class="progress-track"><div id="progress-bar" class="progress-bar"></div></div>',
+        ])
+        moves.append(f'tl.fromTo("#progress-bar",{{scaleX:0}},{{scaleX:1,duration:{dur:.6f},ease:"none"}},0);')
     assets = {x["id"]: x for x in p["assets"]}
     for row, start, duration, _ in map_rows(p["zooms"], spans):
         if row.get("mode") == "cut":
@@ -289,9 +319,10 @@ def composition(p, spans, frames):
                     when = start + at - offset
                     if i <= active or when >= start+duration:
                         continue
-                    moves.append(f'tl.to("#{ident}-w{i}",{{color:"var(--social-accent)",duration:0.09,ease:"none"}},{when:.6f});')
+                    accent_color = theme["accent"] if theme else "#d9ff72"
+                    moves.append(f'tl.to("#{ident}-w{i}",{{color:"{accent_color}",duration:0.09,ease:"none",overwrite:"auto"}},{when:.6f});')
                     if i:
-                        moves.append(f'tl.to("#{ident}-w{i-1}",{{color:"#fff",duration:0.09,ease:"none"}},{when:.6f});')
+                        moves.append(f'tl.to("#{ident}-w{i-1}",{{color:"#ffffff",duration:0.09,ease:"none",overwrite:"auto"}},{when:.6f});')
             parts.append(f'<div id="{ident}" class="clip overlay {layer}" data-mode="{mode}" data-start="{start:.6f}" data-duration="{duration:.6f}" data-track-index="{track}"><span>{content}</span></div>')
             if social and mode == "card":
                 moves.extend(scene_motion(f"#{ident}", start, duration, offset, theme["transition"] if theme else "fade",
@@ -400,6 +431,12 @@ def render(d, quality="looks"):
                 or abs(duration - frames/FPS) > .2):
             raise ValueError("MP4 xuất ra không đạt kiểm tra kích thước, tiếng hoặc thời lượng.")
         run([tool("ffmpeg"), "-v", "error", "-xerror", "-nostdin", "-i", "export.mp4", "-f", "null", "-"], cwd=out)
+        if (out/"export.mp4").stat().st_size > 8 * 1024 * 1024:
+            run([tool("ffmpeg"), "-y", "-v", "error", "-nostdin", "-i", "export.mp4",
+                 "-c:v", "libx264", "-preset", "fast", "-crf", "22",
+                 "-maxrate", "3000k", "-bufsize", "6000k", "-pix_fmt", "yuv420p",
+                 "-c:a", "copy", "-movflags", "+faststart", "export-tg.mp4"], cwd=out)
+            (out/"export-tg.mp4").replace(out/"export.mp4")
         pending = d / (".export-" + uuid.uuid4().hex + ".mp4")
         try:
             shutil.copyfile(out/"export.mp4", pending)

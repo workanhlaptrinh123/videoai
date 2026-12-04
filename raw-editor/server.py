@@ -81,19 +81,20 @@ def save(d, incoming):
     return p
 
 
-def submit(d, kind, fn, *args, pool=POOL):
+def submit(d, kind, fn, *args, pool=POOL, meta=None):
     idle(d)
-    TASKS[d.name] = {"kind": kind, "state": "queued"}
+    extra = dict(meta or {})
+    TASKS[d.name] = {"kind": kind, "state": "queued", **extra}
 
     def task():
         with LOCK:
-            TASKS[d.name] = {"kind": kind, "state": "running"}
+            TASKS[d.name] = {"kind": kind, "state": "running", **extra}
         try:
             fn(d, *args)
         except Exception as e:
-            result = {"kind": kind, "state": "failed", "error": str(e)}
+            result = {"kind": kind, "state": "failed", "error": str(e), **extra}
         else:
-            result = {"kind": kind, "state": "done"}
+            result = {"kind": kind, "state": "done", **extra}
         with LOCK:
             TASKS[d.name] = result
     pool.submit(task)
@@ -106,41 +107,70 @@ def storyboard_path(job):
     return STORYBOARDS/job
 
 
-def queue_storyboard(brief):
-    brief = edit.clean_text(brief, generate_video.MAX_BRIEF)
+def _resolve_project_sources(payload: dict) -> list[Path]:
+    ids = []
+    src = payload.get("sourceProject")
+    if src is not None:
+        if not isinstance(src, str):
+            raise ValueError("Mã dự án video thô không hợp lệ.")
+        ids.append(src)
+    extras = payload.get("extraProjects")
+    if isinstance(extras, list):
+        for item in extras[:6]:
+            if isinstance(item, str) and item not in ids:
+                ids.append(item)
+    return [edit.job_dir(pid) / "source.mp4" for pid in ids]
+
+
+def queue_storyboard(brief, *, source_clips=None):
+    valid_clips = [Path(c) for c in (source_clips or []) if c and Path(c).is_file()]
+    brief = edit.clean_text(brief or ("Hậu kỳ chuyên nghiệp video tự quay" if valid_clips else ""), generate_video.MAX_BRIEF)
     if not brief:
         raise ValueError("Nhập chủ đề cho kịch bản.")
     seconds = generate_video.requested_seconds(brief)
     key = generate_video.configured_key()
-    if not key:
+    use_self_rec = bool(valid_clips and not generate_video.wants_ai_presenter_replacement(brief))
+    if not key and not use_self_rec:
         raise ValueError("Chưa có khóa Codex trên máy để viết kịch bản.")
     STORYBOARDS.mkdir(exist_ok=True)
     with LOCK:
         if any(t["kind"] == "storyboard" and t["state"] in ("queued", "running") for t in TASKS.values()):
             raise ValueError("Đang có kịch bản được viết. Anh chờ xong rồi thử lại.")
         d = storyboard_path(uuid.uuid4().hex)
-        submit(d, "storyboard", generate_video.prepare_storyboard, key, brief, seconds, pool=STORYBOARD_POOL)
+        fn = partial(generate_video.prepare_storyboard, source_clips=valid_clips) if valid_clips else generate_video.prepare_storyboard
+        submit(d, "storyboard", fn, key, brief, seconds, pool=STORYBOARD_POOL)
     return {"storyboardId": d.name}
 
 
-def queue_generation(brief, source=None, *, script="", image=None, storyboard=None):
-    brief = edit.clean_text(brief, generate_video.MAX_BRIEF)
+def queue_generation(brief, source=None, *, extra_sources=None, script="", image=None, storyboard=None):
+    brief = edit.clean_text(brief or "", generate_video.MAX_BRIEF)
+    all_sources = [Path(s) for s in [source, *(extra_sources or [])] if s is not None and Path(s).is_file()]
+    gen_mode = "ai_presenter"
     if storyboard is not None:
         location = storyboard_path(storyboard)
         if not location.is_file():
             raise ValueError("Kịch bản chưa sẵn sàng. Anh đợi bot gửi bản dựng rồi thử lại nhé.")
         draft = json.loads(location.read_text(encoding="utf-8"))
-        config = generate_video.settings(draft["brief"], "\n".join(draft["lines"]), image)
-        build, args = partial(generate_video.build, storyboard=draft), (replace(config, seconds=draft["seconds"]), source)
-    elif use_original(brief):
-        if source is None:
-            raise ValueError("Gửi video quay người nói trước khi yêu cầu giữ giọng gốc.")
-        if script or image is not None:
-            raise ValueError("Để giữ giọng gốc, dùng video quay người nói và bỏ ảnh hoặc kịch bản thay thế.")
-        build, args = generate_video.build_original, (source, brief)
+        eff_brief = brief or draft.get("brief", "")
+        if all_sources and not generate_video.wants_ai_presenter_replacement(eff_brief) and draft.get("mode") != "self_recorded_broll":
+            gen_mode = "self_recorded_speaker"
+            build_fn = partial(generate_video.build_original, extra_clips=all_sources[1:], storyboard=draft)
+            args = (all_sources[0], eff_brief)
+        else:
+            gen_mode = draft.get("mode") or ("self_recorded_broll" if all_sources else "ai_presenter")
+            config = generate_video.settings(draft["brief"], "\n".join(draft["lines"]), image)
+            build_fn = partial(generate_video.build, storyboard=draft, extra_clips=all_sources[1:])
+            args = (replace(config, seconds=draft["seconds"]), all_sources[0] if all_sources else None)
+    elif (all_sources and not generate_video.wants_ai_presenter_replacement(brief) and not script and image is None) or use_original(brief):
+        if not all_sources:
+            raise ValueError("Gửi video tự quay trước khi yêu cầu giữ giọng gốc.")
+        gen_mode = "self_recorded_speaker"
+        build_fn = partial(generate_video.build_original, extra_clips=all_sources[1:])
+        args = (all_sources[0], brief or "Hậu kỳ chuyên nghiệp video tự quay")
     else:
         config = generate_video.settings(brief, script, image)
-        build, args = generate_video.build, (config, source)
+        build_fn = partial(generate_video.build, extra_clips=all_sources[1:])
+        args = (config, all_sources[0] if all_sources else None)
     edit.JOBS.mkdir(parents=True, exist_ok=True)
     with LOCK:
         if any(t["kind"] == "generate" and t["state"] in ("queued", "running") for t in TASKS.values()):
@@ -151,8 +181,8 @@ def queue_generation(brief, source=None, *, script="", image=None, storyboard=No
             with LOCK:
                 TASKS[destination.name]["stage"] = stage
 
-        submit(destination, "generate", build, *args, progress)
-    return {"generationId": destination.name}
+        submit(destination, "generate", build_fn, *args, progress, meta={"mode": gen_mode})
+    return {"generationId": destination.name, "mode": gen_mode}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -248,27 +278,31 @@ class Handler(BaseHTTPRequestHandler):
         if not write and path in STATIC:
             return self.serve(edit.HERE / STATIC[path])
         if not write and path == "api/health":
-            return self.json({"service": "phongbanai-raw-editor", "generation": True, "editFlow": True, "socialTemplate": True, "storyboards": True})
+            return self.json({"service": "phongbanai-raw-editor", "generation": True, "editFlow": True, "socialTemplate": True, "storyboards": True, "selfRecordedPriority": True})
         if write and path == "api/storyboards":
-            return self.json(queue_storyboard(self.read_json(32*1024).get("brief", "")), 202)
+            payload = self.read_json(64*1024)
+            sources = _resolve_project_sources(payload)
+            return self.json(queue_storyboard(payload.get("brief", ""), source_clips=sources), 202)
         if not write and path.startswith("api/storyboards/"):
             d = storyboard_path(path.removeprefix("api/storyboards/"))
             if d.is_file():
                 draft = json.loads(d.read_text(encoding="utf-8"))
-                return self.json({"state": "done",
-                                  "text": script_text(draft["title"], draft["lines"], draft["beats"], draft["visual"])})
+                body_text = (
+                    generate_video.format_storyboard_body(draft)
+                    if hasattr(generate_video, "format_storyboard_body")
+                    else script_text(draft["title"], draft["lines"], draft["beats"], draft["visual"])
+                )
+                return self.json({"state": "done", "mode": draft.get("mode", "ai_presenter"), "text": body_text})
             with LOCK:
                 task = TASKS.get(d.name)
                 if task and task["kind"] == "storyboard":
                     return self.json(task)
             return self.json({"error": "Không tìm thấy kịch bản."}, 404)
         if path == "api/generations" and write:
-            payload = self.read_json(12*1024**2)
-            source = payload.get("sourceProject")
-            if source is not None and not isinstance(source, str):
-                raise ValueError("Mã dự án video thô không hợp lệ.")
-            clip = edit.job_dir(source)/"source.mp4" if source else None
-            return self.json(queue_generation(payload.get("brief", ""), clip, script=payload.get("script", ""),
+            payload = self.read_json(16*1024**2)
+            sources = _resolve_project_sources(payload)
+            return self.json(queue_generation(payload.get("brief", ""), sources[0] if sources else None,
+                                              extra_sources=sources[1:], script=payload.get("script", ""),
                                               image=payload.get("image"), storyboard=payload.get("storyboardId")), 202)
         if not write and path.startswith("api/generations/"):
             job = path.removeprefix("api/generations/")
@@ -278,7 +312,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.json(task)
                 if re.fullmatch(r"[a-f0-9]{32}", job) and (edit.JOBS/job/"project.json").is_file():
                     if edit.load(edit.JOBS/job).get("generated") is True:
-                        return self.json({"kind": "generate", "state": "done"})
+                        has_avatar = (edit.JOBS/job/"Nguoi-Dan.png").is_file()
+                        return self.json({"kind": "generate", "state": "done", "mode": "ai_presenter" if has_avatar else "self_recorded_speaker"})
             return self.json({"error": "Không tìm thấy yêu cầu tạo video. Có thể trình dựng đã khởi động lại."}, 404)
         if path == "api/projects":
             if write:
