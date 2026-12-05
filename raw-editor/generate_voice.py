@@ -1,9 +1,11 @@
-"""Generate narration separately so voice dependencies stay out of the editor."""
+"""Generate narration separately so voice dependencies stay portable across machines."""
+import asyncio
 import io
 import json
 import math
 import os
 from pathlib import Path
+import shutil
 import sys
 import wave
 
@@ -44,13 +46,39 @@ def cloud_voice(config, gender):
 
 
 def presenter_runtime():
-    local = Path(os.environ.get("LOCALAPPDATA", edit.HERE)) / "PhongBanAI" / "presenter-runtime"
     settings = tts.load_env(edit.HERE / ".env")
-    return Path(tts.env_value(settings, "PBAI_PRESENTER_RUNTIME") or local).expanduser().resolve()
+    explicit = tts.env_value(settings, "PBAI_PRESENTER_RUNTIME")
+    if explicit:
+        return Path(explicit).expanduser().resolve()
+    local_app = os.environ.get("LOCALAPPDATA", "").strip()
+    if local_app:
+        legacy = Path(local_app) / "PhongBanAI" / "presenter-runtime"
+        if legacy.is_dir():
+            return legacy.resolve()
+    portable = edit.HERE / "models" / "presenter-runtime"
+    portable.mkdir(parents=True, exist_ok=True)
+    return portable.resolve()
+
+
+def _shared_piper_dirs():
+    home = Path.home()
+    dirs = [
+        home / "openclaw" / "media" / "piper",
+        *[p / "media" / "piper" for p in sorted(home.glob(".openclaw-member-*"))],
+        home / ".openclaw" / "media" / "piper",
+    ]
+    local_app = os.environ.get("LOCALAPPDATA", "").strip()
+    if local_app:
+        la = Path(local_app)
+        dirs.extend([
+            la / "EmTroLy" / "Apps" / "openmontage-video" / "models" / "piper",
+            la / "PhongBanAI" / "presenter-runtime",
+        ])
+    return dirs
 
 
 def model_path(runtime, gender):
-    return runtime / VOICES[gender][0]
+    return Path(runtime) / VOICES[gender][0]
 
 
 def model_ready(runtime, gender):
@@ -59,11 +87,22 @@ def model_ready(runtime, gender):
 
 
 def require_model(runtime, gender):
+    runtime = Path(runtime)
+    runtime.mkdir(parents=True, exist_ok=True)
+    if not model_ready(runtime, gender):
+        fname = VOICES[gender][0]
+        for shared_dir in _shared_piper_dirs():
+            src_onnx = shared_dir / fname
+            src_json = shared_dir / (fname + ".json")
+            if src_onnx.is_file() and src_json.is_file():
+                shutil.copy2(src_onnx, runtime / fname)
+                shutil.copy2(src_json, runtime / (fname + ".json"))
+                break
     if not model_ready(runtime, gender):
         if gender == "male":
             install_male_model(runtime)
         else:
-            raise ValueError("Máy chưa có giọng nữ Piper. Xem phần cài bộ tạo người dẫn trong README của Raw Editor.")
+            raise FileNotFoundError("female-piper-missing")
     return model_path(runtime, gender)
 
 
@@ -100,13 +139,45 @@ def giongai_reader(work, config, gender):
     return 16000, frames
 
 
-def piper_reader(runtime, gender):
-    model = require_model(runtime, gender)
-    sys.path.insert(0, str(runtime/"voice-deps"))
+def _edge_female_reader(work):
+    import edge_tts
+
+    mp3, wav = work / "edge-line.mp3", work / "edge-line.wav"
+
+    async def _save(text: str):
+        comm = edge_tts.Communicate(text=text, voice="vi-VN-HoaiMyNeural", rate="+2%")
+        await comm.save(str(mp3))
+
+    def frames(line):
+        asyncio.run(_save(line))
+        edit.run([edit.tool("ffmpeg"), "-y", "-v", "error", "-nostdin", "-i", str(mp3),
+                  "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(wav)], timeout=60)
+        with wave.open(str(wav), "rb") as source:
+            return source.readframes(source.getnframes())
+    return 16000, frames
+
+
+def piper_reader(runtime, gender, work=None):
+    runtime = Path(runtime)
+    try:
+        model = require_model(runtime, gender)
+    except FileNotFoundError:
+        if gender == "female" and work is not None:
+            try:
+                import edge_tts  # noqa: F401
+                return _edge_female_reader(work)
+            except Exception:
+                pass
+        gender = "male"
+        model = require_model(runtime, gender)
+
+    voice_deps = runtime / "voice-deps"
+    if voice_deps.is_dir() and str(voice_deps) not in sys.path:
+        sys.path.append(str(voice_deps))
     try:
         from piper import PiperVoice, SynthesisConfig
     except ImportError as error:
-        raise ValueError("Máy chưa có thư viện Piper. Chạy setup.ps1 trong raw-editor rồi thử lại.") from error
+        raise ValueError("Máy chưa có thư viện Piper. Cài lại Video Người Dẫn AI trong Kho ứng dụng rồi thử lại.") from error
 
     _, speaker, length_scale = VOICES[gender]
     voice = PiperVoice.load(str(model))
@@ -127,7 +198,7 @@ def synthesize(runtime, work, seconds, gender=DEFAULT_GENDER):
     if config.get("GIONGAI_API_KEY"):
         rate, frames = giongai_reader(work, config, gender)
     else:
-        rate, frames = piper_reader(runtime, gender)
+        rate, frames = piper_reader(runtime, gender, work=work)
     lines = json.loads((work/"lines.json").read_text(encoding="utf-8-sig"))
     spans = []
     with wave.open(str(work/"voice-raw.wav"), "wb") as dest:
