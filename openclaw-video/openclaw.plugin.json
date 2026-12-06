@@ -1,8 +1,13 @@
 {
   "id": "phongbanai-video",
-  "name": "PhongBanAI Video",
-  "description": "Tạo và lấy video người dẫn trong Telegram riêng của chủ bot.",
-  "commandAliases": [{"name": "taovideo", "kind": "runtime-slash"}],
+  "name": "Video Người Dẫn AI",
+  "description": "Tạo và hậu kỳ Video Người Dẫn AI (mcvideo / vdmc) trong Telegram riêng của chủ bot.",
+  "commandAliases": [
+    {"name": "mcvideo", "kind": "runtime-slash"},
+    {"name": "vdmc", "kind": "runtime-slash"},
+    {"name": "nguoidan", "kind": "runtime-slash"},
+    {"name": "taovideo", "kind": "runtime-slash"}
+  ],
   "activation": {"onStartup": true},
   "configSchema": {
     "type": "object",
